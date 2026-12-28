@@ -1563,18 +1563,18 @@ window.APT = window.APT || {};
           soft(x2 - 0.44, mz + 0.04, x2 - 0.17, z2 - 0.2, 0.5, 0.94, M.fabricNavy, { r: 0.1, cast: false });
         }
       }
-      sofa(1.15, 3.78, 3.7, 4.72, 'n');    // faces south
-      backCushions(1.15, 3.78, 3.7, 4.72, 'n');
-      sofa(2.3, 6.12, 4.9, 7.06, 's');     // faces north
-      backCushions(2.3, 6.12, 4.9, 7.06, 's');
-      sofa(6.3, 4.5, 7.06, 6.3, 'e');      // faces west
-      backCushions(6.3, 4.5, 7.06, 6.3, 'e');
+      sofa(0.45, 3.78, 2.95, 4.72, 'n');   // faces south, clear of the bedroom door
+      backCushions(0.45, 3.78, 2.95, 4.72, 'n');
+      sofa(0.35, 6.12, 2.72, 7.06, 's');   // faces north, clear of the doorway
+      backCushions(0.35, 6.12, 2.72, 7.06, 's');
+      sofa(4.72, 6.38, 6.95, 7.05, 's');   // against the south wall
+      backCushions(4.72, 6.38, 6.95, 7.05, 's');
 
       // throw pillows
-      soft(1.4, 4.0, 1.76, 4.36, 0.5, 0.66, M.floral, { r: 0.1, cast: false });
+      soft(0.7, 4.0, 1.06, 4.36, 0.5, 0.66, M.floral, { r: 0.1, cast: false });
       soft(2.92, 4.0, 3.28, 4.36, 0.5, 0.66, M.fabricPink, { r: 0.1, cast: false });
-      soft(4.34, 6.34, 4.7, 6.7, 0.5, 0.66, M.floral, { r: 0.1, cast: false });
-      soft(6.5, 4.74, 6.86, 5.1, 0.5, 0.66, M.fabricPink, { r: 0.1, cast: false });
+      soft(2.25, 6.34, 2.61, 6.7, 0.5, 0.66, M.floral, { r: 0.1, cast: false });
+      soft(4.9, 6.45, 5.26, 6.81, 0.5, 0.66, M.fabricPink, { r: 0.1, cast: false });
       // books + tray on the side table
       box(2.0, 5.35, 2.3, 5.65, 0.5, 0.56, M.bookA, { collide: false, cast: false });
       box(2.02, 5.37, 2.28, 5.62, 0.56, 0.6, M.bookC, { collide: false, cast: false });
@@ -1804,7 +1804,7 @@ window.APT = window.APT || {};
         cyl(12.55, 8.15 + c2 * 0.1, 0.042, 0.036, 0.92, 1.03, M.white, { collide: false, seg: 10 });
       }
       // ---- bin
-      cyl(9.05, 8.35, 0.16, 0.14, 0, 0.55, M.steelDark, { collide: true, seg: 14 });
+      cyl(10.35, 9.55, 0.16, 0.14, 0, 0.55, M.steelDark, { collide: true, seg: 14 });
     })();
 
     /* ================= BEDROOM / أوضة نوم ================= */
@@ -1840,7 +1840,7 @@ window.APT = window.APT || {};
         soft(x1 + (x2 - x1) * 0.5 + 0.05, z1 + 0.16, x2 - 0.12, z1 + 0.56, 0.54, 0.73, M.sheet, { r: 0.06, collide: false });
       }
       bed(0.35, 0.35, 2.15, 2.35);   // big bed
-      bed(3.35, 0.35, 4.35, 2.25);   // small bed
+      bed(3.8, 0.35, 4.4, 2.05);     // small bed
 
       // nightstand between the beds + bedside lamp
       box(2.2, 0.38, 2.75, 0.98, 0, 0.5, M.woodDark);
@@ -1853,12 +1853,12 @@ window.APT = window.APT || {};
       }
 
       // centre table with a laptop
-      box(2.35, 2.62, 3.3, 3.1, 0.68, 0.73, M.woodDark);
-      box(2.3, 2.58, 3.35, 3.14, 0.73, 0.75, M.lace, { collide: false });
-      box(2.5, 2.66, 3.0, 2.98, 0.75, 0.78, M.black, { collide: false, cast: false });
-      box(2.52, 2.68, 2.98, 2.96, 0.78, 1.02, M.screen, { collide: false, cast: false });
-      cyl(2.35, 2.62, 0.02, 0.02, 0, 0.68, M.woodDark, { collide: false, seg: 6 });
-      cyl(3.3, 3.1, 0.02, 0.02, 0, 0.68, M.woodDark, { collide: false, seg: 6 });
+      box(1.0, 2.55, 1.6, 3.05, 0.68, 0.73, M.woodDark);
+      box(0.96, 2.51, 1.64, 3.09, 0.73, 0.75, M.lace, { collide: false });
+      box(1.1, 2.62, 1.5, 2.96, 0.75, 0.78, M.black, { collide: false, cast: false });
+      box(1.12, 2.64, 1.48, 2.94, 0.78, 1.02, M.screen, { collide: false, cast: false });
+      cyl(1.03, 2.58, 0.02, 0.02, 0, 0.68, M.woodDark, { collide: false, seg: 6 });
+      cyl(1.57, 3.02, 0.02, 0.02, 0, 0.68, M.woodDark, { collide: false, seg: 6 });
 
       // wardrobe
       box(0.14, 2.6, 0.78, 3.46, 0, 2.05, M.wood);
@@ -2388,14 +2388,16 @@ window.APT = window.APT || {};
     { x: 5.9, z: 3.8 },   // 7 living <-> bathroom
     { x: 2.4, z: 1.9 },   // 8 bedroom centre
     { x: 6.1, z: 2.4 },   // 9 bathroom centre
-    { x: 9.9, z: 5.3 },   // 10 dining centre
+    { x: 8.2, z: 6.75 },  // 10 dining south-west lane
     { x: 10.1, z: 7.3 },  // 11 dining <-> kitchen
     { x: 9.8, z: 3.8 },   // 12 dining <-> reception
-    { x: 10.1, z: 1.8 },  // 13 reception centre
-    { x: 10.6, z: 8.7 }   // 14 kitchen centre
+    { x: 11.35, z: 2.9 }, // 13 reception east, clear of the table
+    { x: 10.6, z: 8.7 },  // 14 kitchen centre
+    { x: 8.15, z: 4.0 },  // 15 dining west lane
+    { x: 10.1, z: 6.75 }  // 16 dining <-> kitchen door
   ];
   var EDGES = [[0, 1], [0, 2], [0, 3], [1, 4], [2, 11], [2, 14], [4, 5], [4, 6], [4, 7],
-    [6, 8], [7, 9], [5, 10], [10, 11], [10, 12], [12, 13], [11, 14]];
+    [6, 8], [7, 9], [5, 10], [10, 16], [16, 11], [10, 15], [15, 12], [12, 13], [11, 14]];
   var ADJ = NODES.map(function () { return []; });
   EDGES.forEach(function (e) { ADJ[e[0]].push(e[1]); ADJ[e[1]].push(e[0]); });
 
@@ -2434,15 +2436,19 @@ window.APT = window.APT || {};
   }
 
   function findPath(sx, sz, tx, tz) {
-    if (hasLineOfSight(sx, sz, tx, tz)) return [{ x: tx, z: tz }];
+    // the enemy is wider than a sight line: only take a straight run if its body fits
+    if (hasLineOfSight(sx, sz, tx, tz, ENEMY_R * 0.85)) return [{ x: tx, z: tz }];
     var chain = nodeChain(nearestNode(sx, sz), nearestNode(tx, tz));
     if (!chain) return null;
     var pts = chain.map(function (i) { return { x: NODES[i].x, z: NODES[i].z }; });
     pts.push({ x: tx, z: tz });
+    // if we can already walk straight to the second point, the first one is behind us
+    if (pts.length > 2 && hasLineOfSight(sx, sz, pts[1].x, pts[1].z, ENEMY_R * 0.85)) pts.shift();
     return pts;
   }
 
-  function hasLineOfSight(x1, z1, x2, z2) {
+  function hasLineOfSight(x1, z1, x2, z2, pad) {
+    pad = pad || 0;
     var dx = x2 - x1, dz = z2 - z1;
     var dist = Math.sqrt(dx * dx + dz * dz);
     var steps = Math.ceil(dist / 0.18);
@@ -2451,7 +2457,7 @@ window.APT = window.APT || {};
       var x = x1 + dx * t, z = z1 + dz * t;
       for (var k = 0; k < world.colliders.length; k++) {
         var c = world.colliders[k];
-        if (x > c.x1 && x < c.x2 && z > c.z1 && z < c.z2) return false;
+        if (x > c.x1 - pad && x < c.x2 + pad && z > c.z1 - pad && z < c.z2 + pad) return false;
       }
     }
     return true;
@@ -3010,11 +3016,12 @@ window.APT = window.APT || {};
 
     enemy.pathTimer -= dt;
     var repathEvery = enemy.state === 'chase' ? 0.3 : 0.9;
-    if (enemy.pathTimer <= 0 || !enemy.path.length) {
+    var goalMoved = !enemy.pathGoal || Math.abs(enemy.pathGoal.x - (goal ? goal.x : 0)) + Math.abs(enemy.pathGoal.z - (goal ? goal.z : 0)) > 0.9;
+    if ((enemy.pathTimer <= 0 && goalMoved) || !enemy.path.length) {
       enemy.pathTimer = repathEvery;
       if (goal) {
         var p = findPath(enemy.x, enemy.z, goal.x, goal.z);
-        if (p) enemy.path = p;
+        if (p) { enemy.path = p; enemy.pathGoal = { x: goal.x, z: goal.z }; }
       }
     }
 
@@ -3041,14 +3048,13 @@ window.APT = window.APT || {};
         var nx = enemy.x + dx / d * step, nz = enemy.z + dz / d * step;
         if (!blockedAt(nx, nz, ENEMY_R)) { enemy.x = nx; enemy.z = nz; }
         else {
-          // slide along the obstacle instead of stopping dead
-          var sx = enemy.x + (dx > 0 ? step : -step), sz = enemy.z + (dz > 0 ? step : -step);
-          if (Math.abs(dx) >= Math.abs(dz)) {
-            if (!blockedAt(sx, enemy.z, ENEMY_R)) enemy.x = sx;
-            else if (!blockedAt(enemy.x, sz, ENEMY_R)) enemy.z = sz;
-          } else {
-            if (!blockedAt(enemy.x, sz, ENEMY_R)) enemy.z = sz;
-            else if (!blockedAt(sx, enemy.z, ENEMY_R)) enemy.x = sx;
+          // walk around the obstacle: fan out from the wanted direction
+          var base = Math.atan2(dx, dz);
+          for (var k = 1; k <= 5; k++) {
+            var spread = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.55;
+            var aa = base + spread;
+            var ax = enemy.x + Math.sin(aa) * step, az = enemy.z + Math.cos(aa) * step;
+            if (!blockedAt(ax, az, ENEMY_R)) { enemy.x = ax; enemy.z = az; break; }
           }
           enemy.pathTimer = 0;
         }
@@ -3068,14 +3074,31 @@ window.APT = window.APT || {};
     }
     if (enemy.stuckT > 0.9) {
       enemy.stuckT = 0;
+      // head for the nearest waypoint node, not a random direction
+      var nn = NODES[nearestNode(enemy.x, enemy.z)];
+      var ndx = nn.x - enemy.x, ndz = nn.z - enemy.z;
+      var nd = Math.sqrt(ndx * ndx + ndz * ndz) || 1;
       var freed = false;
-      for (var a = 0; a < 8 && !freed; a++) {
-        var ang = enemy.yaw + a * (Math.PI / 4);
-        var px2 = enemy.x - Math.sin(ang) * 0.35, pz2 = enemy.z - Math.cos(ang) * 0.35;
+      for (var a = 0; a < 6 && !freed; a++) {
+        var wob = (a % 2 === 0 ? 1 : -1) * Math.ceil(a / 2) * 0.5;
+        var ang2 = Math.atan2(ndx, ndz) + wob;
+        var px2 = enemy.x + Math.sin(ang2) * 0.16, pz2 = enemy.z + Math.cos(ang2) * 0.16;
         if (!blockedAt(px2, pz2, ENEMY_R)) { enemy.x = px2; enemy.z = pz2; freed = true; }
       }
       enemy.path = [];
       enemy.pathTimer = 0;
+      // hard fallback: if it is wedged inside geometry, find the nearest free spot
+      if (blockedAt(enemy.x, enemy.z, ENEMY_R)) {
+        for (var rr = 0.2; rr <= 1.4; rr += 0.2) {
+          var placed = false;
+          for (var q = 0; q < 12 && !placed; q++) {
+            var qa = q * (Math.PI / 6);
+            var qx = enemy.x + Math.cos(qa) * rr, qz = enemy.z + Math.sin(qa) * rr;
+            if (!blockedAt(qx, qz, ENEMY_R)) { enemy.x = qx; enemy.z = qz; placed = true; }
+          }
+          if (placed) break;
+        }
+      }
     }
 
     // catch
@@ -3276,6 +3299,7 @@ window.APT = window.APT || {};
         px: +player.x.toFixed(2), pz: +player.z.toFixed(2),
         ex: +enemy.x.toFixed(2), ez: +enemy.z.toFixed(2),
         enemyState: enemy.state, elapsed: +elapsed.toFixed(1),
+      pathLen: enemy.path.length, wp: enemy.path[0] ? [+enemy.path[0].x.toFixed(2), +enemy.path[0].z.toFixed(2)] : null, stuck: +(enemy.stuckT || 0).toFixed(2),
         items: world.items.map(function (i) { return i.id + (i.taken ? ':t' : ':f'); }).join(',')
       };
     },
@@ -3292,6 +3316,30 @@ window.APT = window.APT || {};
     hide: function () { toggleHide(); return !!player.hidden; },
     takeKey: function () { takeEnemyKey(); return { taken: enemyKeyTaken, keys: keysFound, stun: +enemy.stun.toFixed(2) }; },
     canTake: function () { return keyInReach(); },
+    nodes: function () { return NODES.map(function (n) { return [n.x, n.z, blockedAt(n.x, n.z, ENEMY_R)]; }); },
+    colliderAt: function (x, z) {
+      var out = [];
+      for (var i = 0; i < world.colliders.length; i++) {
+        var c = world.colliders[i];
+        if (x > c.x1 - ENEMY_R && x < c.x2 + ENEMY_R && z > c.z1 - ENEMY_R && z < c.z2 + ENEMY_R) out.push([c.x1, c.z1, c.x2, c.z2]);
+      }
+      return out;
+    },
+    edgesOk: function () {
+      var bad = [];
+      EDGES.forEach(function (e) {
+        var a = NODES[e[0]], b = NODES[e[1]];
+        var dx = b.x - a.x, dz = b.z - a.z, d = Math.sqrt(dx * dx + dz * dz), n = Math.ceil(d / 0.12);
+        for (var i = 1; i < n; i++) {
+          var t = i / n, x = a.x + dx * t, z = a.z + dz * t;
+          if (blockedAt(x, z, ENEMY_R)) { bad.push([e[0], e[1], +x.toFixed(2), +z.toFixed(2)]); break; }
+        }
+      });
+      return bad;
+    },
+    pathTo: function (x, z) { return findPath(enemy.x, enemy.z, x, z); },
+    losTo: function (x, z, pad) { return hasLineOfSight(enemy.x, enemy.z, x, z, pad); },
+    blocked: function (x, z) { return blockedAt(x, z, ENEMY_R); },
     throwObj: function () { throwObject(); },
     throwsLeft: function () { return throwsLeft; },
     projectiles: function () { return projectiles.length; },
