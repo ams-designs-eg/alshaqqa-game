@@ -586,6 +586,7 @@ window.APT = window.APT || {};
   var noiseBuf = null;
   var musicTimer = null, musicStep = 0;
   var humOsc = null, humOsc2 = null, droneGain = null, droneOsc = null, droneOsc2 = null;
+  var padBus = null, padFilter = null, tensionGain = null, tensionFilter = null;
 
   function now() { return ctx ? ctx.currentTime : 0; }
 
@@ -678,9 +679,34 @@ window.APT = window.APT || {};
     },
 
     setTension: function (v) {
-      if (!droneGain || !isFinite(v)) return;
-      var target = 0.006 + Math.max(0, Math.min(1, v)) * 0.11;
-      droneGain.gain.setTargetAtTime(target, now(), 0.8);
+      if (!isFinite(v)) return;
+      var t = Math.max(0, Math.min(1, v));
+      if (droneGain) droneGain.gain.setTargetAtTime(0.006 + t * 0.11, now(), 0.8);
+      if (tensionGain) tensionGain.gain.setTargetAtTime(t * 0.035, now(), 1.2);
+      if (tensionFilter) tensionFilter.frequency.setTargetAtTime(900 + t * 2600, now(), 1.0);
+    },
+
+    /* the moment she sees you: a dissonant swell */
+    sting: function () {
+      if (!ctx || !enabled) return;
+      var t0 = now();
+      var src = noiseSource(false);
+      var bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 900; bp.Q.value = 1.2;
+      var g = ctx.createGain(); src.connect(bp); bp.connect(g); g.connect(sfxGain);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.linearRampToValueAtTime(0.075, t0 + 0.12);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.5);
+      src.start(t0); src.stop(t0 + 1.6);
+      [233.08, 246.94, 349.23].forEach(function (f, i) {
+        var o = ctx.createOscillator(); o.type = 'sawtooth';
+        o.frequency.setValueAtTime(f, t0);
+        o.frequency.exponentialRampToValueAtTime(f * 0.94, t0 + 1.1);
+        var og = ctx.createGain(); o.connect(og); og.connect(sfxGain);
+        og.gain.setValueAtTime(0.0001, t0);
+        og.gain.linearRampToValueAtTime(0.045 / (i + 1), t0 + 0.08);
+        og.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.4);
+        o.start(t0); o.stop(t0 + 1.5);
+      });
     },
 
     note: function () {
@@ -716,6 +742,29 @@ window.APT = window.APT || {};
     startMusic: function () {
       if (!ctx || musicTimer) return;
       var self = this;
+      // ---- cinematic bed: wide string pad + tremolo tension layer ----
+      padBus = ctx.createGain(); padBus.gain.value = 0.9; padBus.connect(musicGain);
+      var padLP = ctx.createBiquadFilter();
+      padLP.type = 'lowpass'; padLP.frequency.value = 780; padLP.Q.value = 0.7;
+      padLP.connect(padBus);
+      padFilter = padLP;
+      var lfo = ctx.createOscillator(); lfo.type = 'sine'; lfo.frequency.value = 0.055;
+      var lfoGain = ctx.createGain(); lfoGain.gain.value = 190;
+      lfo.connect(lfoGain); lfoGain.connect(padLP.frequency); lfo.start();
+      tensionGain = ctx.createGain(); tensionGain.gain.value = 0.0; tensionGain.connect(musicGain);
+      var tLP = ctx.createBiquadFilter(); tLP.type = 'lowpass'; tLP.frequency.value = 1400;
+      tLP.connect(tensionGain);
+      var trem = ctx.createGain(); trem.gain.value = 0.5; trem.connect(tLP);
+      var tremLfo = ctx.createOscillator(); tremLfo.type = 'sine'; tremLfo.frequency.value = 5.5;
+      var tremAmt = ctx.createGain(); tremAmt.gain.value = 0.45;
+      tremLfo.connect(tremAmt); tremAmt.connect(trem.gain); tremLfo.start();
+      [415.3, 466.16].forEach(function (f, i) {
+        var o = ctx.createOscillator(); o.type = 'sawtooth';
+        o.frequency.value = f * (i ? 1.004 : 1);
+        var g = ctx.createGain(); g.gain.value = i ? 0.25 : 0.35;
+        o.connect(g); g.connect(trem); o.start();
+      });
+      tensionFilter = tLP;
       var chords = [
         [146.83, 220.0, 261.63, 329.63],
         [130.81, 196.0, 246.94, 293.66],
@@ -727,22 +776,35 @@ window.APT = window.APT || {};
         var ch = chords[musicStep % chords.length];
         var t0 = now() + 0.05;
         for (var i = 0; i < ch.length; i++) {
-          var o = ctx.createOscillator();
-          o.type = i === 0 ? 'triangle' : 'sine';
-          o.frequency.value = ch[i] * (i === 3 ? 1.002 : 1);
-          var g = ctx.createGain();
-          var lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900;
-          o.connect(lp); lp.connect(g); g.connect(musicGain);
-          var peak = 0.05 / (1 + i * 0.4);
-          g.gain.setValueAtTime(0.0001, t0);
-          g.gain.linearRampToValueAtTime(peak, t0 + 1.4);
-          g.gain.linearRampToValueAtTime(0.0001, t0 + 5.4);
-          o.start(t0); o.stop(t0 + 5.6);
+          for (var v = 0; v < 2; v++) {
+            var o = ctx.createOscillator();
+            o.type = v === 0 ? 'sawtooth' : 'triangle';
+            o.frequency.value = ch[i] * (v === 0 ? 1 : 1.0035);
+            var g = ctx.createGain();
+            var dest = padBus || musicGain;
+            o.connect(g); g.connect(dest);
+            var peak = (i === 0 ? 0.05 : 0.032) / (1 + i * 0.25) * (v === 0 ? 1 : 0.6);
+            g.gain.setValueAtTime(0.0001, t0);
+            g.gain.linearRampToValueAtTime(peak, t0 + 2.2);
+            g.gain.linearRampToValueAtTime(peak * 0.7, t0 + 5.0);
+            g.gain.linearRampToValueAtTime(0.0001, t0 + 8.2);
+            o.start(t0); o.stop(t0 + 8.4);
+          }
+        }
+        if (musicStep % 2 === 0) {
+          var pn = ctx.createOscillator(); pn.type = 'sine';
+          pn.frequency.value = ch[2] * 2;
+          var pg = ctx.createGain(); pn.connect(pg); pg.connect(musicGain);
+          var pt = t0 + 1.6;
+          pg.gain.setValueAtTime(0.0001, pt);
+          pg.gain.exponentialRampToValueAtTime(0.03, pt + 0.02);
+          pg.gain.exponentialRampToValueAtTime(0.0001, pt + 3.2);
+          pn.start(pt); pn.stop(pt + 3.4);
         }
         musicStep++;
       };
       tick();
-      musicTimer = setInterval(tick, 4200);
+      musicTimer = setInterval(tick, 6400);
       setInterval(function () {
         if (enabled && ctx && Math.random() < 0.55) A.note();
       }, 7000);
@@ -2989,6 +3051,7 @@ window.APT = window.APT || {};
     }
     var s = sense();
     if (s.seen) {
+      if (enemy.state !== 'chase') A.sting();
       enemy.state = 'chase';
       enemy.lastSeen = { x: player.x, z: player.z };
       enemy.searchTimer = 6;
