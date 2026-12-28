@@ -2244,8 +2244,33 @@ window.APT = window.APT || {};
 
     var torso = new T.Mesh(new T.CylinderGeometry(0.18, 0.145, 0.52, 14), dress);
     torso.position.y = 0.2; torso.castShadow = true; hips.add(torso);
-    var skirt = new T.Mesh(new T.CylinderGeometry(0.175, 0.255, 0.64, 16), dress);
+    var skirt = new T.Mesh(new T.CylinderGeometry(0.175, 0.255, 0.64, 20), dress);
     skirt.position.y = -0.31; skirt.castShadow = true; hips.add(skirt);
+    // vertical folds in the dress
+    for (var fk = 0; fk < 10; fk++) {
+      var fa = (fk / 10) * Math.PI * 2;
+      var fold = new T.Mesh(new T.BoxGeometry(0.022, 0.58, 0.022), dress);
+      fold.position.set(Math.cos(fa) * 0.225, -0.31, Math.sin(fa) * 0.225);
+      fold.rotation.y = -fa;
+      hips.add(fold);
+    }
+    // ragged hem: uneven strips hanging from the bottom of the dress
+    for (var hk = 0; hk < 14; hk++) {
+      var ha = (hk / 14) * Math.PI * 2;
+      var len = 0.06 + Math.random() * 0.09;
+      var rag = new T.Mesh(new T.BoxGeometry(0.05, len, 0.012), dress);
+      rag.position.set(Math.cos(ha) * 0.248, -0.63 - len / 2, Math.sin(ha) * 0.248);
+      rag.rotation.y = -ha;
+      rag.castShadow = true;
+      hips.add(rag);
+    }
+    // fringe on the shawl collar
+    for (var qk = 0; qk < 18; qk++) {
+      var qa = (qk / 18) * Math.PI * 2;
+      var fr = new T.Mesh(new T.CylinderGeometry(0.006, 0.004, 0.09, 4), shawl);
+      fr.position.set(Math.cos(qa) * 0.168, 0.4, Math.sin(qa) * 0.168);
+      hips.add(fr);
+    }
     var chest = new T.Mesh(new T.CylinderGeometry(0.188, 0.172, 0.2, 14), shawl);
     chest.position.y = 0.43; chest.castShadow = true; hips.add(chest);
     var neck = new T.Mesh(new T.CylinderGeometry(0.043, 0.05, 0.12, 8), skinDark);
