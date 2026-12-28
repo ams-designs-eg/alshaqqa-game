@@ -40,6 +40,7 @@
 </button>
 <button id="hideBtn" class="hidden">استخبي</button>
 <button id="snatchBtn" class="hidden">خد المفتاح</button>
+<button id="throwBtn" class="hidden">ارمي <span id="throwCount">2</span></button>
 <button id="soundBtn" aria-label="الصوت">🔊</button>
 
 <!-- ============ start menu ============ -->
@@ -2645,7 +2646,11 @@ window.APT = window.APT || {};
     $('win').classList.add('hidden');
     $('hud').classList.remove('hidden');
     $('sprintBtn').classList.remove('hidden');
-    showHint('دوّر على ٥ مفاتيح في الشقة', 3200);
+    throwsLeft = 2;
+    projectiles.forEach(function (p) { scene.remove(p.mesh); });
+    projectiles.length = 0;
+    updateThrowUI();
+    showHint('دوّر على ٥ مفاتيح في الشقة — ارمي حاجة (F) لو حبيت تشتت العدو', 3600);
   }
 
   function die() {
@@ -2686,6 +2691,72 @@ window.APT = window.APT || {};
       state = 'playing';
       $('pause').classList.add('hidden');
       $('sprintBtn').classList.remove('hidden');
+    }
+  }
+
+  /* ---------------- throwables: distract the old woman ---------------- */
+  var throwBtn = $('throwBtn');
+  var throwCountEl = $('throwCount');
+  var throwsLeft = 2;
+  var projectiles = [];
+  var ballMat = new T.MeshStandardMaterial({ color: 0x2f6b8f, roughness: 0.75 });
+  var vaseMat = new T.MeshStandardMaterial({ color: 0xb9563f, roughness: 0.55 });
+
+  function updateThrowUI() {
+    if (!throwBtn) return;
+    if (throwCountEl) throwCountEl.textContent = throwsLeft;
+    throwBtn.classList.toggle('empty', throwsLeft <= 0);
+    if (state === 'playing' && throwsLeft > 0) throwBtn.classList.remove('hidden');
+    else throwBtn.classList.add('hidden');
+  }
+
+  function throwObject() {
+    if (state !== 'playing' || throwsLeft <= 0) return;
+    throwsLeft--;
+    updateThrowUI();
+    var yaw = camera.rotation.y, pitch = camera.rotation.x;
+    var cp = Math.cos(pitch);
+    var dir = new T.Vector3(-Math.sin(yaw) * cp, Math.sin(pitch), -Math.cos(yaw) * cp).normalize();
+    var mesh = new T.Mesh(new T.SphereGeometry(0.075, 12, 10), throwsLeft % 2 === 0 ? vaseMat : ballMat);
+    mesh.castShadow = true;
+    mesh.position.set(player.x + dir.x * 0.35, 1.45, player.z + dir.z * 0.35);
+    scene.add(mesh);
+    projectiles.push({
+      mesh: mesh,
+      vel: new T.Vector3(dir.x * 7.5, dir.y * 7.5 + 1.4, dir.z * 7.5),
+      life: 3
+    });
+    A.uiClick();
+  }
+
+  function landNoise(x, z) {
+    A.creak(0.55);
+    if (enemy.stun <= 0) {
+      enemy.state = 'investigate';
+      enemy.lastSeen = { x: x, z: z };
+      enemy.searchTimer = 7;
+      enemy.path = [];
+      enemy.pathTimer = 0;
+      showHint('الصوت جذب العدو — استغلها', 2600);
+    }
+  }
+
+  function updateProjectiles(dt) {
+    for (var i = projectiles.length - 1; i >= 0; i--) {
+      var p = projectiles[i];
+      p.life -= dt;
+      p.vel.y -= 11 * dt;
+      p.mesh.position.x += p.vel.x * dt;
+      p.mesh.position.y += p.vel.y * dt;
+      p.mesh.position.z += p.vel.z * dt;
+      p.mesh.rotation.x += dt * 6;
+      var done = p.life <= 0 || p.mesh.position.y <= 0.08;
+      if (done) {
+        landNoise(p.mesh.position.x, p.mesh.position.z);
+        scene.remove(p.mesh);
+        p.mesh.geometry.dispose();
+        projectiles.splice(i, 1);
+      }
     }
   }
 
@@ -3086,6 +3157,7 @@ window.APT = window.APT || {};
       elapsed += dt;
       updatePlayer(dt);
       updateEnemy(dt);
+      updateProjectiles(dt);
       updateHUD();
     }
     if (state === 'playing' || state === 'menu' || state === 'won' || state === 'dead') {
@@ -3119,9 +3191,11 @@ window.APT = window.APT || {};
   /* ---------------- UI wiring ---------------- */
   if (snatchBtn) snatchBtn.addEventListener('click', function (e) { e.preventDefault(); A.uiClick(); takeEnemyKey(); });
   if (hideBtn) hideBtn.addEventListener('click', function (e) { e.preventDefault(); A.uiClick(); toggleHide(); });
+  if (throwBtn) throwBtn.addEventListener('click', function (e) { e.preventDefault(); throwObject(); });
   window.addEventListener('keydown', function (e) {
     if (e.key === 'e' || e.key === 'E') toggleHide();
     if (e.key === 'q' || e.key === 'Q') takeEnemyKey();
+    if (e.key === 'f' || e.key === 'F') throwObject();
   });
   $('startBtn').addEventListener('click', function () { A.uiClick(); startGame(); });
   $('retryBtn').addEventListener('click', function () { A.uiClick(); startGame(); });
@@ -3187,6 +3261,9 @@ window.APT = window.APT || {};
     hide: function () { toggleHide(); return !!player.hidden; },
     takeKey: function () { takeEnemyKey(); return { taken: enemyKeyTaken, keys: keysFound, stun: +enemy.stun.toFixed(2) }; },
     canTake: function () { return keyInReach(); },
+    throwObj: function () { throwObject(); },
+    throwsLeft: function () { return throwsLeft; },
+    projectiles: function () { return projectiles.length; },
     probe: function (x1, z1, x2, z2) {
       var w = 0;
       for (var i = 0; i < walk.length; i++) w += walk[i];
@@ -3206,6 +3283,7 @@ window.APT = window.APT || {};
         elapsed += 1 / 60;
         updatePlayer(1 / 60);
         updateEnemy(1 / 60);
+        updateProjectiles(1 / 60);
       }
       return { state: state, keys: keysFound, px: +player.x.toFixed(2), pz: +player.z.toFixed(2), ex: +enemy.x.toFixed(2), ez: +enemy.z.toFixed(2), enemyState: enemy.state };
     }
