@@ -125,6 +125,20 @@ canvas#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block;
 }
 #sprintBtn.down { transform: scale(0.94); background: rgba(255,207,106,0.22); }
 
+#hideBtn {
+  position: fixed; right: max(18px, env(safe-area-inset-right)); bottom: calc(max(26px, env(safe-area-inset-bottom)) + 96px);
+  z-index: 7; min-width: 92px; height: 52px; padding: 0 18px; border-radius: 999px;
+  background: rgba(20,20,26,0.74); color: #f2eee6;
+  border: 1.5px solid rgba(255,255,255,0.22);
+  font-family: var(--font); font-size: 14px; font-weight: 600;
+  backdrop-filter: blur(8px);
+}
+#hideBtn:active { background: rgba(255,207,106,0.22); }
+
+body.hiding #vignette {
+  background: radial-gradient(ellipse at center, rgba(0,0,0,0.25) 30%, rgba(0,0,0,0.85) 100%);
+}
+
 #soundBtn {
   position: fixed; left: max(14px, env(safe-area-inset-left)); top: max(14px, env(safe-area-inset-top));
   z-index: 8; width: 42px; height: 42px; border-radius: 50%;
@@ -253,6 +267,7 @@ button.ghost {
   <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z" fill="currentColor"/></svg>
   <span>جري</span>
 </button>
+<button id="hideBtn" class="hidden">استخبي</button>
 <button id="soundBtn" aria-label="الصوت">🔊</button>
 
 <!-- ============ start menu ============ -->
@@ -287,6 +302,7 @@ button.ghost {
       <li><b>موبايل:</b> جوي ستيك تحت شمال للحركة، واسحب بإصبعك على الشاشة للبص.</li>
       <li><b>كمبيوتر:</b> WASD للحركة، حرّك الماوس للبص، Shift للجري.</li>
       <li>لمّا تلاقي المفتاح، خده وكمّل. الباب بيتفتح لما تخلص الخمسة.</li>
+      <li>لو حسّيت إنه جاي: استخبي تحت السرير أو جوه الدولاب (زرار <b>استخبي</b> أو حرف E).</li>
     </ul>
 
     <p class="credits">مبني بالكود بالكامل · Three.js (MIT) · كل الخامات والأصوات معمولة برمجيًا من صور شقتك</p>
@@ -740,7 +756,7 @@ window.APT = window.APT || {};
   var enabled = true, started = false;
   var noiseBuf = null;
   var musicTimer = null, musicStep = 0;
-  var humOsc = null, humOsc2 = null;
+  var humOsc = null, humOsc2 = null, droneGain = null, droneOsc = null, droneOsc2 = null;
 
   function now() { return ctx ? ctx.currentTime : 0; }
 
@@ -785,6 +801,7 @@ window.APT = window.APT || {};
       noiseBuf = makeNoise(2.2);
       A.startAmbience();
       A.startMusic();
+      A.startDrone();
     },
     resume: function () { if (ctx && ctx.state === 'suspended') ctx.resume(); },
     setEnabled: function (on) {
@@ -816,6 +833,41 @@ window.APT = window.APT || {};
           creak();
         }, 9000 + Math.random() * 14000);
       })();
+    },
+
+    startDrone: function () {
+      if (!ctx || droneOsc) return;
+      droneGain = ctx.createGain();
+      droneGain.gain.value = 0.0;
+      droneGain.connect(musicGain);
+      droneOsc = ctx.createOscillator(); droneOsc.type = 'sawtooth'; droneOsc.frequency.value = 55;
+      droneOsc2 = ctx.createOscillator(); droneOsc2.type = 'sine'; droneOsc2.frequency.value = 82.4;
+      var lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 220; lp.Q.value = 2;
+      var g2 = ctx.createGain(); g2.gain.value = 0.35;
+      droneOsc.connect(lp); droneOsc2.connect(g2); g2.connect(lp); lp.connect(droneGain);
+      droneOsc.start(); droneOsc2.start();
+    },
+
+    setTension: function (v) {
+      if (!droneGain || !isFinite(v)) return;
+      var target = 0.006 + Math.max(0, Math.min(1, v)) * 0.11;
+      droneGain.gain.setTargetAtTime(target, now(), 0.8);
+    },
+
+    note: function () {
+      if (!ctx || !enabled) return;
+      var scale = [220, 246.94, 261.63, 293.66, 329.63, 392, 440];
+      var f = scale[(Math.random() * scale.length) | 0] * (Math.random() < 0.3 ? 2 : 1);
+      var t0 = now() + 0.05;
+      var o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = f;
+      var o2 = ctx.createOscillator(); o2.type = 'sine'; o2.frequency.value = f * 2.003;
+      var g = ctx.createGain(); o.connect(g); o2.connect(g);
+      var lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2200;
+      g.connect(lp); lp.connect(musicGain);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(0.05, t0 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 3.6);
+      o.start(t0); o.stop(t0 + 3.8); o2.start(t0); o2.stop(t0 + 3.8);
     },
 
     creak: function (vol) {
@@ -862,6 +914,9 @@ window.APT = window.APT || {};
       };
       tick();
       musicTimer = setInterval(tick, 4200);
+      setInterval(function () {
+        if (enabled && ctx && Math.random() < 0.55) A.note();
+      }, 7000);
     },
 
     /* ---------- one-shots ---------- */
@@ -1072,6 +1127,64 @@ window.APT = window.APT || {};
         var r = Math.max(rTop, rBot);
         collider(x - r, z - r, x + r, z + r);
       }
+      return m;
+    }
+
+    function roundedBoxGeo(w, h, d, r) {
+      var g = new T.BoxGeometry(w, h, d, 3, 3, 3);
+      var pos = g.attributes.position;
+      var hw = w / 2 - r, hh = h / 2 - r, hd = d / 2 - r;
+      var v = new T.Vector3();
+      for (var i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i);
+        var cx = Math.max(-hw, Math.min(hw, v.x));
+        var cy = Math.max(-hh, Math.min(hh, v.y));
+        var cz = Math.max(-hd, Math.min(hd, v.z));
+        var dx = v.x - cx, dy = v.y - cy, dz = v.z - cz;
+        var len = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
+        pos.setXYZ(i, cx + dx / len * r, cy + dy / len * r, cz + dz / len * r);
+      }
+      g.computeVertexNormals();
+      return g;
+    }
+
+    /* soft (rounded) block: cushions, mattresses, pillows */
+    function soft(x1, z1, x2, z2, y1, y2, mat, opts) {
+      opts = opts || {};
+      var w = Math.abs(x2 - x1), d = Math.abs(z2 - z1), h = Math.abs(y2 - y1);
+      var r = Math.min(opts.r === undefined ? 0.09 : opts.r, Math.min(w, h, d) / 2 - 0.001);
+      var m = new T.Mesh(roundedBoxGeo(w, h, d, Math.max(0.005, r)), mat);
+      m.position.set((x1 + x2) / 2, (y1 + y2) / 2, (z1 + z2) / 2);
+      m.castShadow = opts.cast !== false;
+      m.receiveShadow = true;
+      root.add(m);
+      if (opts.collide) collider(x1, z1, x2, z2);
+      return m;
+    }
+
+    /* fake contact shadow so furniture sits on the floor */
+    var shadowTex = (function () {
+      var c = document.createElement('canvas');
+      c.width = c.height = 128;
+      var gg = c.getContext('2d');
+      var gr = gg.createRadialGradient(64, 64, 6, 64, 64, 62);
+      gr.addColorStop(0, 'rgba(0,0,0,0.55)');
+      gr.addColorStop(0.55, 'rgba(0,0,0,0.28)');
+      gr.addColorStop(1, 'rgba(0,0,0,0)');
+      gg.fillStyle = gr; gg.fillRect(0, 0, 128, 128);
+      return new T.CanvasTexture(c);
+    })();
+    var shadowMat = new T.MeshBasicMaterial({
+      map: shadowTex, transparent: true, depthWrite: false, opacity: 0.85
+    });
+
+    function contactShadow(x1, z1, x2, z2, pad) {
+      pad = pad === undefined ? 0.18 : pad;
+      var w = Math.abs(x2 - x1) + pad * 2, d = Math.abs(z2 - z1) + pad * 2;
+      var m = new T.Mesh(new T.PlaneGeometry(w, d), shadowMat);
+      m.rotation.x = -Math.PI / 2;
+      m.position.set((x1 + x2) / 2, 0.012, (z1 + z2) / 2);
+      root.add(m);
       return m;
     }
 
@@ -1329,25 +1442,34 @@ window.APT = window.APT || {};
         box(x2 - 0.16, z1 + 0.08, x2 - 0.08, z1 + 0.16, 0, 0.12, M.woodDark, { collide: false });
         box(x1 + 0.08, z2 - 0.16, x1 + 0.16, z2 - 0.08, 0, 0.12, M.woodDark, { collide: false });
         box(x2 - 0.16, z2 - 0.16, x2 - 0.08, z2 - 0.08, 0, 0.12, M.woodDark, { collide: false });
-        box(x1, z1, x2, z2, 0.12, 0.42, M.fabricNavy);          // base
-        box(x1 + 0.06, z1 + 0.06, x2 - 0.06, z2 - 0.06, 0.42, 0.52, M.fabricNavy, { collide: false });
+        box(x1, z1, x2, z2, 0.1, 0.34, M.fabricNavy);            // frame
+        contactShadow(x1, z1, x2, z2, 0.12);
+        var alongX = (x2 - x1) > (z2 - z1);
+        if (alongX) {
+          var mid = (x1 + x2) / 2;
+          soft(x1 + 0.05, z1 + 0.05, mid - 0.02, z2 - 0.05, 0.34, 0.52, M.fabricNavy, { r: 0.07 });
+          soft(mid + 0.02, z1 + 0.05, x2 - 0.05, z2 - 0.05, 0.34, 0.52, M.fabricNavy, { r: 0.07 });
+        } else {
+          var midz = (z1 + z2) / 2;
+          soft(x1 + 0.05, z1 + 0.05, x2 - 0.05, midz - 0.02, 0.34, 0.52, M.fabricNavy, { r: 0.07 });
+          soft(x1 + 0.05, midz + 0.02, x2 - 0.05, z2 - 0.05, 0.34, 0.52, M.fabricNavy, { r: 0.07 });
+        }
         if (backSide === 'n') {
-          box(x1, z1, x2, z1 + 0.16, 0.42, 0.95, M.fabricNavy, { collide: false });
-          box(x1, z1, x1 + 0.14, z2, 0.42, 0.7, M.fabricNavy, { collide: false });
-          box(x2 - 0.14, z1, x2, z2, 0.42, 0.7, M.fabricNavy, { collide: false });
+          soft(x1, z1, x2, z1 + 0.17, 0.3, 0.98, M.fabricNavy, { r: 0.1, collide: false });
+          soft(x1, z1, x1 + 0.16, z2, 0.3, 0.72, M.fabricNavy, { r: 0.1, collide: false });
+          soft(x2 - 0.16, z1, x2, z2, 0.3, 0.72, M.fabricNavy, { r: 0.1, collide: false });
         }
         if (backSide === 's') {
-          box(x1, z2 - 0.16, x2, z2, 0.42, 0.95, M.fabricNavy, { collide: false });
-          box(x1, z1, x1 + 0.14, z2, 0.42, 0.7, M.fabricNavy, { collide: false });
-          box(x2 - 0.14, z1, x2, z2, 0.42, 0.7, M.fabricNavy, { collide: false });
+          soft(x1, z2 - 0.17, x2, z2, 0.3, 0.98, M.fabricNavy, { r: 0.1, collide: false });
+          soft(x1, z1, x1 + 0.16, z2, 0.3, 0.72, M.fabricNavy, { r: 0.1, collide: false });
+          soft(x2 - 0.16, z1, x2, z2, 0.3, 0.72, M.fabricNavy, { r: 0.1, collide: false });
         }
         if (backSide === 'e') {
-          box(x2 - 0.16, z1, x2, z2, 0.42, 0.95, M.fabricNavy, { collide: false });
-          box(x1, z1, x2, z1 + 0.14, 0.42, 0.7, M.fabricNavy, { collide: false });
-          box(x1, z2 - 0.14, x2, z2, 0.42, 0.7, M.fabricNavy, { collide: false });
+          soft(x2 - 0.17, z1, x2, z2, 0.3, 0.98, M.fabricNavy, { r: 0.1, collide: false });
+          soft(x1, z1, x2, z1 + 0.16, 0.3, 0.72, M.fabricNavy, { r: 0.1, collide: false });
+          soft(x1, z2 - 0.16, x2, z2, 0.3, 0.72, M.fabricNavy, { r: 0.1, collide: false });
         }
-        // throw folded over the arm
-        box(x1 + 0.1, z2 - 0.55, x1 + 0.42, z2 - 0.12, 0.52, 0.58, M.floral, { collide: false });
+        soft(x1 + 0.1, z2 - 0.55, x1 + 0.42, z2 - 0.12, 0.5, 0.6, M.floral, { r: 0.04, collide: false });
       }
       sofa(1.15, 3.78, 3.7, 4.72, 'n');    // faces south
       sofa(2.3, 6.12, 4.9, 7.06, 's');     // faces north
@@ -1405,10 +1527,12 @@ window.APT = window.APT || {};
       chandelier(11.9, 1.5, 'brass');
 
       function goldSofa(x1, z1, x2, z2, back) {
-        box(x1, z1, x2, z2, 0.14, 0.46, M.floral);
-        if (back === 'n') box(x1, z1, x2, z1 + 0.2, 0.46, 1.0, M.floral, { collide: false });
-        if (back === 'e') box(x2 - 0.2, z1, x2, z2, 0.46, 1.0, M.floral, { collide: false });
-        box(x1 + 0.1, z1 + 0.1, x2 - 0.1, z2 - 0.1, 0.46, 0.54, M.floral, { collide: false });
+        box(x1, z1, x2, z2, 0.12, 0.38, M.floral);
+        contactShadow(x1, z1, x2, z2, 0.12);
+        soft(x1 + 0.05, z1 + 0.05, x2 - 0.05, z2 - 0.05, 0.38, 0.56, M.floral, { r: 0.08 });
+        if (back === 'n') soft(x1, z1, x2, z1 + 0.19, 0.36, 1.02, M.floral, { r: 0.1, collide: false });
+        if (back === 'e') soft(x2 - 0.19, z1, x2, z2, 0.36, 1.02, M.floral, { r: 0.1, collide: false });
+        soft(x1, z1, x1 + 0.15, z2, 0.36, 0.74, M.floral, { r: 0.08, collide: false });
       }
       goldSofa(8.15, 0.18, 10.35, 1.0, 'n');
       goldSofa(10.95, 0.18, 12.75, 1.0, 'n');
@@ -1443,10 +1567,14 @@ window.APT = window.APT || {};
       var chairMats = [M.fabricBlue, M.fabricPink, M.fabricBlue, M.fabricPink, M.fabricBlue, M.fabricPink];
       var cx = [9.0, 9.9, 10.8];
       for (var i = 0; i < 3; i++) {
-        box(cx[i] - 0.23, 4.28, cx[i] + 0.23, 4.74, 0.42, 0.5, chairMats[i]);
-        box(cx[i] - 0.23, 4.24, cx[i] + 0.23, 4.32, 0.5, 1.05, chairMats[i], { collide: false });
-        box(cx[i] - 0.23, 5.86, cx[i] + 0.23, 6.32, 0.42, 0.5, chairMats[i + 3]);
-        box(cx[i] - 0.23, 6.28, cx[i] + 0.23, 6.36, 0.5, 1.05, chairMats[i + 3], { collide: false });
+        box(cx[i] - 0.21, 4.3, cx[i] + 0.21, 4.72, 0.44, 0.48, M.woodDark, { collide: false });
+        soft(cx[i] - 0.21, 4.3, cx[i] + 0.21, 4.72, 0.48, 0.58, chairMats[i], { r: 0.05 });
+        soft(cx[i] - 0.21, 4.26, cx[i] + 0.21, 4.34, 0.58, 1.08, chairMats[i], { r: 0.05, collide: false });
+        box(cx[i] - 0.21, 5.88, cx[i] + 0.21, 6.3, 0.44, 0.48, M.woodDark, { collide: false });
+        soft(cx[i] - 0.21, 5.88, cx[i] + 0.21, 6.3, 0.48, 0.58, chairMats[i + 3], { r: 0.05 });
+        soft(cx[i] - 0.21, 6.26, cx[i] + 0.21, 6.34, 0.58, 1.08, chairMats[i + 3], { r: 0.05, collide: false });
+        cyl(cx[i] - 0.17, 4.36, 0.018, 0.018, 0, 0.44, M.woodDark, { collide: false, seg: 6 });
+        cyl(cx[i] + 0.17, 4.36, 0.018, 0.018, 0, 0.44, M.woodDark, { collide: false, seg: 6 });
       }
       // sideboard (فترينة)
       box(12.25, 4.1, 12.86, 6.0, 0, 1.5, M.cream);
@@ -1470,6 +1598,7 @@ window.APT = window.APT || {};
 
       // ---- worktop + stove along the north wall
       box(10.75, 7.28, 12.9, 7.95, 0, 0.86, M.wood);
+      contactShadow(10.75, 7.28, 12.9, 7.95, 0.1);
       box(10.72, 7.26, 12.92, 7.98, 0.86, 0.92, M.granite, { collide: false });
       box(11.12, 7.3, 11.98, 7.95, 0.92, 0.965, M.black, { collide: false });
       box(11.16, 7.33, 11.94, 7.93, 0.05, 0.86, M.steelDark, { collide: false });
@@ -1488,6 +1617,7 @@ window.APT = window.APT || {};
 
       // ---- worktop + sink along the east wall
       box(12.3, 8.02, 12.94, 9.9, 0, 0.86, M.wood);
+      contactShadow(12.3, 8.02, 12.94, 9.9, 0.1);
       box(12.28, 8.0, 12.96, 9.92, 0.86, 0.92, M.granite, { collide: false });
       box(12.38, 8.5, 12.88, 9.12, 0.86, 0.945, M.steel, { collide: false });
       box(12.42, 8.55, 12.84, 9.07, 0.84, 0.89, M.steelDark, { collide: false, cast: false });
@@ -1542,16 +1672,14 @@ window.APT = window.APT || {};
         box(x2 - 0.14, z1 + 0.06, x2 - 0.06, z1 + 0.14, 0, 0.18, M.woodDark, { collide: false });
         box(x1 + 0.06, z2 - 0.14, x1 + 0.14, z2 - 0.06, 0, 0.18, M.woodDark, { collide: false });
         box(x2 - 0.14, z2 - 0.14, x2 - 0.06, z2 - 0.06, 0, 0.18, M.woodDark, { collide: false });
-        box(x1, z1, x2, z2, 0.18, 0.42, M.woodDark);
-        box(x1 + 0.03, z1 + 0.03, x2 - 0.03, z2 - 0.03, 0.42, 0.56, M.sheet, { collide: false });
-        // headboard
+        box(x1, z1, x2, z2, 0.18, 0.36, M.woodDark);
+        contactShadow(x1, z1, x2, z2, 0.1);
+        soft(x1 + 0.03, z1 + 0.03, x2 - 0.03, z2 - 0.03, 0.34, 0.56, M.sheet, { r: 0.07, collide: false });
         box(x1, z1 + 0.01, x2, z1 + 0.1, 0.18, 1.05, M.maroon, { collide: false });
-        // duvet + fold
-        box(x1 + 0.03, z1 + 0.55, x2 - 0.03, z2 - 0.03, 0.56, 0.63, M.sheet, { collide: false });
-        box(x1 + 0.03, z2 - 0.55, x2 - 0.03, z2 - 0.03, 0.6, 0.68, M.maroon, { collide: false });
-        // pillows
-        box(x1 + 0.12, z1 + 0.16, x1 + (x2 - x1) * 0.5 - 0.04, z1 + 0.52, 0.56, 0.7, M.sheet, { collide: false });
-        box(x1 + (x2 - x1) * 0.5 + 0.04, z1 + 0.16, x2 - 0.12, z1 + 0.52, 0.56, 0.7, M.sheet, { collide: false });
+        soft(x1 + 0.04, z1 + 0.62, x2 - 0.04, z2 - 0.05, 0.55, 0.66, M.sheet, { r: 0.05, collide: false });
+        soft(x1 + 0.04, z2 - 0.62, x2 - 0.04, z2 - 0.05, 0.6, 0.73, M.maroon, { r: 0.05, collide: false });
+        soft(x1 + 0.12, z1 + 0.16, x1 + (x2 - x1) * 0.5 - 0.05, z1 + 0.56, 0.54, 0.73, M.sheet, { r: 0.06, collide: false });
+        soft(x1 + (x2 - x1) * 0.5 + 0.05, z1 + 0.16, x2 - 0.12, z1 + 0.56, 0.54, 0.73, M.sheet, { r: 0.06, collide: false });
       }
       bed(0.35, 0.35, 2.15, 2.35);   // big bed
       bed(3.35, 0.35, 4.35, 2.25);   // small bed
@@ -1739,8 +1867,23 @@ window.APT = window.APT || {};
       }
     })();
 
+    /* hiding spots: under the big bed and inside the wardrobe */
+    var hideSpots = [
+      {
+        id: 'bed', label: 'تحت السرير',
+        entry: { x: 2.55, z: 1.5 }, inside: { x: 1.25, z: 1.35 }, eye: 0.34,
+        yaw: Math.PI, pitch: 0.08
+      },
+      {
+        id: 'wardrobe', label: 'جوه الدولاب',
+        entry: { x: 1.15, z: 3.02 }, inside: { x: 0.5, z: 3.02 }, eye: 1.45,
+        yaw: -Math.PI / 2, pitch: 0.0
+      }
+    ];
+
     return {
       root: root,
+      hideSpots: hideSpots,
       colliders: colliders,
       items: items,
       lights: lights,
@@ -1857,37 +2000,99 @@ window.APT = window.APT || {};
 
   /* ---------------- enemy figure ---------------- */
   function makeEnemy() {
-    var g = new T.Group();
-    var dressMat = new T.MeshStandardMaterial({ color: 0x1c1a22, roughness: 0.92 });
-    var shawlMat = new T.MeshStandardMaterial({ color: 0x352f3d, roughness: 0.9 });
-    var skinMat = new T.MeshStandardMaterial({ color: 0xb08363, roughness: 0.75 });
-    var hairMat = new T.MeshStandardMaterial({ color: 0xd9d5cc, roughness: 0.95 });
+    var skin = new T.MeshStandardMaterial({ color: 0xc3a189, roughness: 0.72 });
+    var skinDark = new T.MeshStandardMaterial({ color: 0x9c7f68, roughness: 0.8 });
+    var dress = new T.MeshStandardMaterial({ color: 0x191720, roughness: 0.95 });
+    var shawl = new T.MeshStandardMaterial({ color: 0x3a3342, roughness: 0.95 });
+    var hair = new T.MeshStandardMaterial({ color: 0xd4d0c6, roughness: 1 });
+    var dark = new T.MeshBasicMaterial({ color: 0x07060a });
+    var eyeGlow = new T.MeshBasicMaterial({ color: 0xff4b3c });
 
-    var dress = new T.Mesh(new T.CylinderGeometry(0.23, 0.4, 1.02, 14), dressMat);
-    dress.position.y = 0.53; dress.castShadow = true; g.add(dress);
-    var shawl = new T.Mesh(new T.CylinderGeometry(0.25, 0.31, 0.34, 14), shawlMat);
-    shawl.position.y = 1.13; shawl.castShadow = true; g.add(shawl);
-    var head = new T.Mesh(new T.SphereGeometry(0.155, 16, 12), skinMat);
-    head.position.y = 1.4; head.castShadow = true; g.add(head);
-    var hair = new T.Mesh(new T.SphereGeometry(0.172, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.6), hairMat);
-    hair.position.y = 1.42; g.add(hair);
-    var bun = new T.Mesh(new T.SphereGeometry(0.07, 10, 8), hairMat);
-    bun.position.set(0, 1.42, 0.15); g.add(bun);
+    var g = new T.Group();               // origin at the feet
+    var hips = new T.Group();
+    hips.position.y = 0.88;
+    g.add(hips);
 
-    var armL = new T.Mesh(new T.BoxGeometry(0.085, 0.5, 0.085), dressMat);
-    armL.position.set(-0.25, 0.98, 0); armL.castShadow = true; g.add(armL);
-    var armR = new T.Mesh(new T.BoxGeometry(0.085, 0.5, 0.085), dressMat);
-    armR.position.set(0.25, 0.98, 0); armR.castShadow = true; g.add(armR);
+    var torso = new T.Mesh(new T.CylinderGeometry(0.18, 0.145, 0.52, 14), dress);
+    torso.position.y = 0.2; torso.castShadow = true; hips.add(torso);
+    var skirt = new T.Mesh(new T.CylinderGeometry(0.19, 0.33, 0.7, 16), dress);
+    skirt.position.y = -0.33; skirt.castShadow = true; hips.add(skirt);
+    var chest = new T.Mesh(new T.CylinderGeometry(0.2, 0.185, 0.2, 14), shawl);
+    chest.position.y = 0.43; chest.castShadow = true; hips.add(chest);
+    var neck = new T.Mesh(new T.CylinderGeometry(0.05, 0.055, 0.09, 8), skinDark);
+    neck.position.y = 0.56; hips.add(neck);
 
-    var eyeMat = new T.MeshBasicMaterial({ color: 0xff3b30 });
-    var e1 = new T.Mesh(new T.SphereGeometry(0.016, 6, 6), eyeMat);
-    e1.position.set(-0.055, 1.42, -0.14); g.add(e1);
-    var e2 = new T.Mesh(new T.SphereGeometry(0.016, 6, 6), eyeMat);
-    e2.position.set(0.055, 1.42, -0.14); g.add(e2);
+    var head = new T.Group();
+    head.position.y = 0.67;
+    hips.add(head);
+    var skull = new T.Mesh(new T.SphereGeometry(0.132, 18, 14), skin);
+    skull.scale.set(1, 1.14, 0.96); skull.castShadow = true; head.add(skull);
+    var jaw = new T.Mesh(new T.SphereGeometry(0.095, 14, 10), skinDark);
+    jaw.scale.set(1, 0.72, 0.95); jaw.position.set(0, -0.085, -0.03); head.add(jaw);
+    var nose = new T.Mesh(new T.ConeGeometry(0.024, 0.075, 6), skinDark);
+    nose.rotation.x = Math.PI / 2; nose.position.set(0, -0.015, -0.13); head.add(nose);
+    var socketL = new T.Mesh(new T.SphereGeometry(0.037, 10, 8), dark);
+    socketL.position.set(-0.055, 0.022, -0.104); socketL.scale.set(1, 0.9, 0.7); head.add(socketL);
+    var socketR = socketL.clone();
+    socketR.position.x = 0.055; head.add(socketR);
+    var pupilL = new T.Mesh(new T.SphereGeometry(0.012, 6, 6), eyeGlow);
+    pupilL.position.set(-0.055, 0.022, -0.135); head.add(pupilL);
+    var pupilR = pupilL.clone();
+    pupilR.position.x = 0.055; head.add(pupilR);
+    var mouth = new T.Mesh(new T.BoxGeometry(0.062, 0.014, 0.02), dark);
+    mouth.position.set(0, -0.082, -0.113); head.add(mouth);
+    var brow = new T.Mesh(new T.BoxGeometry(0.14, 0.014, 0.03), skinDark);
+    brow.position.set(0, 0.072, -0.1); head.add(brow);
+    var hairCap = new T.Mesh(new T.SphereGeometry(0.142, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.58), hair);
+    hairCap.position.y = 0.012; hairCap.scale.set(1, 1.1, 1); head.add(hairCap);
+    var bun = new T.Mesh(new T.SphereGeometry(0.055, 10, 8), hair);
+    bun.position.set(0, 0.02, 0.135); head.add(bun);
+    // headscarf draped over the shoulders
+    var scarf = new T.Mesh(new T.CylinderGeometry(0.15, 0.24, 0.3, 14, 1, true), shawl);
+    scarf.position.y = 0.5; hips.add(scarf);
 
-    g.userData = { armL: armL, armR: armR, head: head };
+    function makeArm(side) {
+      var shoulder = new T.Group();
+      shoulder.position.set(0.205 * side, 0.46, 0);
+      hips.add(shoulder);
+      var upper = new T.Mesh(new T.CylinderGeometry(0.046, 0.038, 0.3, 8), shawl);
+      upper.position.y = -0.15; upper.castShadow = true; shoulder.add(upper);
+      var elbow = new T.Group();
+      elbow.position.y = -0.3;
+      shoulder.add(elbow);
+      var fore = new T.Mesh(new T.CylinderGeometry(0.035, 0.03, 0.28, 8), skin);
+      fore.position.y = -0.14; fore.castShadow = true; elbow.add(fore);
+      var hand = new T.Mesh(new T.SphereGeometry(0.042, 8, 6), skinDark);
+      hand.position.y = -0.3; hand.scale.set(1, 1.2, 0.8); elbow.add(hand);
+      return { shoulder: shoulder, elbow: elbow };
+    }
+    var armL = makeArm(-1), armR = makeArm(1);
+
+    function makeLeg(side) {
+      var hip = new T.Group();
+      hip.position.set(0.085 * side, 0.8, 0);
+      g.add(hip);
+      var thigh = new T.Mesh(new T.CylinderGeometry(0.055, 0.048, 0.38, 8), dress);
+      thigh.position.y = -0.19; hip.add(thigh);
+      var knee = new T.Group();
+      knee.position.y = -0.38;
+      hip.add(knee);
+      var shin = new T.Mesh(new T.CylinderGeometry(0.045, 0.035, 0.38, 8), skinDark);
+      shin.position.y = -0.19; shin.castShadow = true; knee.add(shin);
+      var foot = new T.Mesh(new T.BoxGeometry(0.09, 0.05, 0.2), dark);
+      foot.position.set(0, -0.385, -0.04); knee.add(foot);
+      return { hip: hip, knee: knee };
+    }
+    var legL = makeLeg(-1), legR = makeLeg(1);
+
+    g.userData = {
+      hips: hips, head: head, torso: torso,
+      armL: armL, armR: armR, legL: legL, legR: legR,
+      phase: 0, amp: 0
+    };
     return g;
   }
+
   var enemyMesh = makeEnemy();
   scene.add(enemyMesh);
 
@@ -1895,12 +2100,14 @@ window.APT = window.APT || {};
   var KEYS_TOTAL = world.items.length;
   var state = 'menu';
   var keysFound = 0;
+  var attempts = 0;
   var doorOpen = false;
   var elapsed = 0;
   var lastFrame = 0;
   var frameAcc = 0, frameCount = 0, adaptCooldown = 0;
 
   var player = {
+    hidden: null, eye: EYE,
     x: world.playerStart.x, z: world.playerStart.z,
     yaw: world.playerStart.yaw, pitch: 0,
     vx: 0, vz: 0, bob: 0, bobAmp: 0,
@@ -2206,6 +2413,9 @@ window.APT = window.APT || {};
       it.glow.material.opacity = 0.5;
     });
 
+    player.hidden = null;
+    player.eye = EYE;
+    document.body.classList.remove('hiding');
     player.x = world.playerStart.x; player.z = world.playerStart.z;
     player.yaw = world.playerStart.yaw; player.pitch = 0;
     player.vx = 0; player.vz = 0; player.stamina = 1; player.bob = 0;
@@ -2235,6 +2445,9 @@ window.APT = window.APT || {};
 
   function die() {
     if (state !== 'playing') return;
+    attempts++;
+    player.hidden = null;
+    document.body.classList.remove('hiding');
     state = 'dead';
     A.death();
     if (navigator.vibrate) { try { navigator.vibrate([120, 60, 220]); } catch (e) { } }
@@ -2271,8 +2484,72 @@ window.APT = window.APT || {};
     }
   }
 
+  /* ---------------- hiding ---------------- */
+  var hideBtn = $('hideBtn');
+  var nearSpot = null;
+
+  function nearestHideSpot() {
+    var best = null, bd = 1e9;
+    for (var i = 0; i < world.hideSpots.length; i++) {
+      var sp = world.hideSpots[i];
+      var dx = sp.entry.x - player.x, dz = sp.entry.z - player.z;
+      var d = dx * dx + dz * dz;
+      if (d < 1.35 && d < bd) { bd = d; best = sp; }
+    }
+    return best;
+  }
+
+  function toggleHide() {
+    if (state !== 'playing') return;
+    if (player.hidden) {
+      var sp = player.hidden;
+      player.x = sp.entry.x; player.z = sp.entry.z;
+      player.hidden = null;
+      document.body.classList.remove('hiding');
+      A.creak(0.08);
+      showHint('خرجت من المخبى', 1400);
+    } else {
+      var spot = nearestHideSpot();
+      if (!spot) return;
+      player.hidden = spot;
+      player.x = spot.inside.x; player.z = spot.inside.z;
+      player.vx = player.vz = 0;
+      player.yaw = spot.yaw; player.pitch = spot.pitch;
+      document.body.classList.add('hiding');
+      A.creak(0.1);
+      showHint('مستخبي — استنى لحد ما يعدّي', 2200);
+    }
+    updateHideBtn();
+  }
+
+  function updateHideBtn() {
+    if (!hideBtn) return;
+    if (state !== 'playing') { hideBtn.classList.add('hidden'); return; }
+    if (player.hidden) {
+      hideBtn.classList.remove('hidden');
+      hideBtn.textContent = 'اطلع';
+      return;
+    }
+    nearSpot = nearestHideSpot();
+    if (nearSpot) {
+      hideBtn.classList.remove('hidden');
+      hideBtn.textContent = 'استخبي';
+    } else {
+      hideBtn.classList.add('hidden');
+    }
+  }
+
   /* ---------------- player update ---------------- */
   function updatePlayer(dt) {
+    updateHideBtn();
+    if (player.hidden) {
+      player.vx = player.vz = 0;
+      player.stamina = Math.min(1, player.stamina + dt * 0.4);
+      player.bob += dt * 1.2;
+      player.bobAmp *= 0.9;
+      if (hintTimer > 0) { hintTimer -= dt; if (hintTimer <= 0) hudHint.classList.remove('on'); }
+      return;
+    }
     var ix = 0, iz = 0;
     if (keys.w) iz -= 1;
     if (keys.s) iz += 1;
@@ -2364,6 +2641,7 @@ window.APT = window.APT || {};
 
   /* ---------------- enemy update ---------------- */
   function sense() {
+    if (player.hidden) return { dist: 99, los: false, seen: false, heard: false };
     var dx = player.x - enemy.x, dz = player.z - enemy.z;
     var dist = Math.sqrt(dx * dx + dz * dz);
     var los = hasLineOfSight(enemy.x, enemy.z, player.x, player.z);
@@ -2396,11 +2674,11 @@ window.APT = window.APT || {};
 
     var speed = 1.35;
     var goal = null;
-    if (enemy.state === 'chase') { speed = 2.35 + keysFound * 0.07; goal = { x: player.x, z: player.z }; }
+    if (enemy.state === 'chase') { speed = 2.3 + keysFound * 0.07 + Math.min(0.45, attempts * 0.09); goal = { x: player.x, z: player.z }; }
     else if (enemy.state === 'investigate') { speed = 1.75; goal = enemy.lastSeen; }
     else {
       // it always comes for you, just slower while it hasn't spotted you
-      speed = 1.5 + keysFound * 0.05;
+      speed = 1.5 + keysFound * 0.05 + Math.min(0.35, attempts * 0.06);
       goal = { x: player.x, z: player.z };
     }
 
@@ -2444,21 +2722,46 @@ window.APT = window.APT || {};
     }
 
     // catch
-    var pdx = player.x - enemy.x, pdz = player.z - enemy.z;
-    if (Math.sqrt(pdx * pdx + pdz * pdz) < 0.78) { die(); return; }
+    if (player.hidden) {
+      var hsx = player.hidden.inside.x - enemy.x, hsz = player.hidden.inside.z - enemy.z;
+      if (Math.sqrt(hsx * hsx + hsz * hsz) < 1.05) { die(); return; }
+    } else {
+      var pdx = player.x - enemy.x, pdz = player.z - enemy.z;
+      if (Math.sqrt(pdx * pdx + pdz * pdz) < 0.78) { die(); return; }
+    }
 
-    // animation
-    enemy.anim += dt * (enemy.state === 'chase' ? 9 : 5);
-    var bob = Math.sin(enemy.anim) * 0.025;
-    enemyMesh.position.set(enemy.x, bob, enemy.z);
+    // animation: a limping walk cycle
+    var ud = enemyMesh.userData;
+    var moving = enemy.path.length > 0 || enemy.moving;
+    var cycleSpeed = (enemy.state === 'chase' ? 6.2 : 4.2);
+    ud.phase += dt * cycleSpeed * (moving ? 1 : 0.25);
+    var ph = ud.phase;
+    var amp = moving ? (enemy.state === 'chase' ? 0.62 : 0.42) : 0.08;
+    ud.amp += (amp - ud.amp) * Math.min(1, dt * 5);
+
+    var s1 = Math.sin(ph), s2 = Math.sin(ph + 0.35); // right leg lags a little: a limp
+    ud.legR.hip.rotation.x = s1 * ud.amp;
+    ud.legL.hip.rotation.x = -s2 * ud.amp * 0.85;
+    ud.legR.knee.rotation.x = Math.max(0, -Math.cos(ph)) * ud.amp * 1.1;
+    ud.legL.knee.rotation.x = Math.max(0, -Math.cos(ph + 0.35)) * ud.amp * 0.95;
+    ud.armL.shoulder.rotation.x = -s1 * ud.amp * 0.7;
+    ud.armR.shoulder.rotation.x = s2 * ud.amp * 0.6;
+    ud.armL.elbow.rotation.x = -0.25 - Math.max(0, s1) * 0.25;
+    ud.armR.elbow.rotation.x = -0.25 - Math.max(0, s2) * 0.25;
+    ud.armL.shoulder.rotation.z = 0.12;
+    ud.armR.shoulder.rotation.z = -0.12;
+    ud.hips.position.y = 0.88 - Math.abs(Math.sin(ph)) * 0.035 * ud.amp * 2 + 0.0;
+    ud.hips.rotation.z = Math.sin(ph) * 0.045 * ud.amp;
+    ud.hips.rotation.x = 0.06;
+    ud.head.rotation.z = Math.sin(ph * 0.5) * 0.06;
+    ud.head.rotation.x = -0.04 + Math.sin(ph) * 0.03;
+    enemyMesh.position.set(enemy.x, 0, enemy.z);
     enemyMesh.rotation.y = enemy.yaw;
-    var swing = Math.sin(enemy.anim) * 0.35;
-    if (enemyMesh.userData.armL) enemyMesh.userData.armL.rotation.x = swing;
-    if (enemyMesh.userData.armR) enemyMesh.userData.armR.rotation.x = -swing;
-    if (enemyMesh.userData.head) enemyMesh.userData.head.rotation.z = Math.sin(enemy.anim * 0.5) * 0.05;
 
     // tension audio
     var dist = Math.sqrt(pdx * pdx + pdz * pdz);
+    var tensionDx = player.x - enemy.x, tensionDz = player.z - enemy.z;
+    A.setTension(Math.max(0, 1 - Math.sqrt(tensionDx * tensionDx + tensionDz * tensionDz) / 9));
     if (dist < 7) {
       enemy.beatTimer -= dt;
       if (enemy.beatTimer <= 0) {
@@ -2475,9 +2778,11 @@ window.APT = window.APT || {};
 
   /* ---------------- camera ---------------- */
   function updateCamera() {
+    var targetEye = player.hidden ? player.hidden.eye : EYE;
+    player.eye += (targetEye - player.eye) * 0.12;
     var bobY = Math.sin(player.bob) * player.bobAmp;
     var roll = Math.cos(player.bob * 0.5) * player.bobAmp * 0.35;
-    camera.position.set(player.x, EYE + bobY, player.z);
+    camera.position.set(player.x, player.eye + bobY, player.z);
     camera.rotation.set(player.pitch, player.yaw, roll);
   }
 
@@ -2554,6 +2859,10 @@ window.APT = window.APT || {};
   }
 
   /* ---------------- UI wiring ---------------- */
+  if (hideBtn) hideBtn.addEventListener('click', function (e) { e.preventDefault(); A.uiClick(); toggleHide(); });
+  window.addEventListener('keydown', function (e) {
+    if (e.key === 'e' || e.key === 'E') toggleHide();
+  });
   $('startBtn').addEventListener('click', function () { A.uiClick(); startGame(); });
   $('retryBtn').addEventListener('click', function () { A.uiClick(); startGame(); });
   $('againBtn').addEventListener('click', function () { A.uiClick(); startGame(); });
@@ -2615,6 +2924,7 @@ window.APT = window.APT || {};
     enemyAt: function (x, z) { enemy.x = x; enemy.z = z; enemy.path = []; enemy.pathTimer = 0; },
     surface: function () { return surfaceAt(player.x, player.z); },
     setKeys: function (o) { for (var k in o) if (k in keys) keys[k] = !!o[k]; },
+    hide: function () { toggleHide(); return !!player.hidden; },
     probe: function (x1, z1, x2, z2) {
       var w = 0;
       for (var i = 0; i < walk.length; i++) w += walk[i];
