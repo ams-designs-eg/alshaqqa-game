@@ -3040,11 +3040,42 @@ window.APT = window.APT || {};
         var step = Math.min(speed * dt, d);
         var nx = enemy.x + dx / d * step, nz = enemy.z + dz / d * step;
         if (!blockedAt(nx, nz, ENEMY_R)) { enemy.x = nx; enemy.z = nz; }
-        else { enemy.path = []; enemy.pathTimer = 0; }
+        else {
+          // slide along the obstacle instead of stopping dead
+          var sx = enemy.x + (dx > 0 ? step : -step), sz = enemy.z + (dz > 0 ? step : -step);
+          if (Math.abs(dx) >= Math.abs(dz)) {
+            if (!blockedAt(sx, enemy.z, ENEMY_R)) enemy.x = sx;
+            else if (!blockedAt(enemy.x, sz, ENEMY_R)) enemy.z = sz;
+          } else {
+            if (!blockedAt(enemy.x, sz, ENEMY_R)) enemy.z = sz;
+            else if (!blockedAt(sx, enemy.z, ENEMY_R)) enemy.x = sx;
+          }
+          enemy.pathTimer = 0;
+        }
         var wantYaw = Math.atan2(-dx, -dz);
         var dy = ((wantYaw - enemy.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
         enemy.yaw += dy * Math.min(1, dt * 7);
       }
+    }
+
+    // stuck watchdog: if it hasn't moved for a while, probe for a free direction
+    var moved = Math.abs(enemy.x - (enemy.lastX || 0)) + Math.abs(enemy.z - (enemy.lastZ || 0));
+    enemy.lastX = enemy.x; enemy.lastZ = enemy.z;
+    if (moved < 0.004) {
+      enemy.stuckT = (enemy.stuckT || 0) + dt;
+    } else {
+      enemy.stuckT = 0;
+    }
+    if (enemy.stuckT > 0.9) {
+      enemy.stuckT = 0;
+      var freed = false;
+      for (var a = 0; a < 8 && !freed; a++) {
+        var ang = enemy.yaw + a * (Math.PI / 4);
+        var px2 = enemy.x - Math.sin(ang) * 0.35, pz2 = enemy.z - Math.cos(ang) * 0.35;
+        if (!blockedAt(px2, pz2, ENEMY_R)) { enemy.x = px2; enemy.z = pz2; freed = true; }
+      }
+      enemy.path = [];
+      enemy.pathTimer = 0;
     }
 
     // catch
