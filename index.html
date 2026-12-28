@@ -2165,11 +2165,11 @@ window.APT = window.APT || {};
 
   /* ---------------- enemy figure ---------------- */
   function makeEnemy() {
-    var skin = new T.MeshStandardMaterial({ color: 0xc3a189, roughness: 0.72 });
+    var skin = new T.MeshStandardMaterial({ color: 0xb99c85, roughness: 0.66 });
     var skinDark = new T.MeshStandardMaterial({ color: 0x9c7f68, roughness: 0.8 });
-    var dress = new T.MeshStandardMaterial({ color: 0x191720, roughness: 0.95 });
-    var shawl = new T.MeshStandardMaterial({ color: 0x3a3342, roughness: 0.95 });
-    var hair = new T.MeshStandardMaterial({ color: 0xd4d0c6, roughness: 1 });
+    var dress = new T.MeshStandardMaterial({ color: 0x100e15, roughness: 0.95 });
+    var shawl = new T.MeshStandardMaterial({ color: 0x2b2632, roughness: 0.95 });
+    var hair = new T.MeshStandardMaterial({ color: 0x9d988c, roughness: 1 });
     var dark = new T.MeshBasicMaterial({ color: 0x07060a });
     var eyeGlow = new T.MeshBasicMaterial({ color: 0xff4b3c });
 
@@ -2180,45 +2180,55 @@ window.APT = window.APT || {};
 
     var torso = new T.Mesh(new T.CylinderGeometry(0.18, 0.145, 0.52, 14), dress);
     torso.position.y = 0.2; torso.castShadow = true; hips.add(torso);
-    var skirt = new T.Mesh(new T.CylinderGeometry(0.19, 0.33, 0.7, 16), dress);
-    skirt.position.y = -0.33; skirt.castShadow = true; hips.add(skirt);
-    var chest = new T.Mesh(new T.CylinderGeometry(0.2, 0.185, 0.2, 14), shawl);
+    var skirt = new T.Mesh(new T.CylinderGeometry(0.175, 0.255, 0.64, 16), dress);
+    skirt.position.y = -0.31; skirt.castShadow = true; hips.add(skirt);
+    var chest = new T.Mesh(new T.CylinderGeometry(0.188, 0.172, 0.2, 14), shawl);
     chest.position.y = 0.43; chest.castShadow = true; hips.add(chest);
-    var neck = new T.Mesh(new T.CylinderGeometry(0.05, 0.055, 0.09, 8), skinDark);
-    neck.position.y = 0.56; hips.add(neck);
+    var neck = new T.Mesh(new T.CylinderGeometry(0.043, 0.05, 0.12, 8), skinDark);
+    neck.position.y = 0.57; hips.add(neck);
 
     var head = new T.Group();
-    head.position.y = 0.67;
+    head.position.y = 0.7;
     hips.add(head);
-    var skull = new T.Mesh(new T.SphereGeometry(0.132, 18, 14), skin);
-    skull.scale.set(1, 1.14, 0.96); skull.castShadow = true; head.add(skull);
-    var jaw = new T.Mesh(new T.SphereGeometry(0.095, 14, 10), skinDark);
-    jaw.scale.set(1, 0.72, 0.95); jaw.position.set(0, -0.085, -0.03); head.add(jaw);
+    var skull = new T.Mesh(new T.SphereGeometry(0.114, 18, 14), skin);
+    skull.scale.set(0.94, 1.16, 0.92); skull.castShadow = true; head.add(skull);
+    var jaw = new T.Mesh(new T.SphereGeometry(0.082, 14, 10), skinDark);
+    jaw.scale.set(1, 0.72, 0.95); jaw.position.set(0, -0.075, -0.026); head.add(jaw);
     var nose = new T.Mesh(new T.ConeGeometry(0.024, 0.075, 6), skinDark);
     nose.rotation.x = Math.PI / 2; nose.position.set(0, -0.015, -0.13); head.add(nose);
     var socketL = new T.Mesh(new T.SphereGeometry(0.037, 10, 8), dark);
-    socketL.position.set(-0.055, 0.022, -0.104); socketL.scale.set(1, 0.9, 0.7); head.add(socketL);
+    socketL.position.set(-0.047, 0.02, -0.09); socketL.scale.set(1, 0.9, 0.7); head.add(socketL);
     var socketR = socketL.clone();
-    socketR.position.x = 0.055; head.add(socketR);
+    socketR.position.x = 0.047; head.add(socketR);
     var pupilL = new T.Mesh(new T.SphereGeometry(0.012, 6, 6), eyeGlow);
-    pupilL.position.set(-0.055, 0.022, -0.135); head.add(pupilL);
+    pupilL.position.set(-0.047, 0.02, -0.118); head.add(pupilL);
     var pupilR = pupilL.clone();
-    pupilR.position.x = 0.055; head.add(pupilR);
+    pupilR.position.x = 0.047; head.add(pupilR);
     var mouth = new T.Mesh(new T.BoxGeometry(0.062, 0.014, 0.02), dark);
     mouth.position.set(0, -0.082, -0.113); head.add(mouth);
     var brow = new T.Mesh(new T.BoxGeometry(0.14, 0.014, 0.03), skinDark);
     brow.position.set(0, 0.072, -0.1); head.add(brow);
-    var hairCap = new T.Mesh(new T.SphereGeometry(0.142, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.58), hair);
+    var hairCap = new T.Mesh(new T.SphereGeometry(0.122, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.6), hair);
     hairCap.position.y = 0.012; hairCap.scale.set(1, 1.1, 1); head.add(hairCap);
-    var bun = new T.Mesh(new T.SphereGeometry(0.055, 10, 8), hair);
-    bun.position.set(0, 0.02, 0.135); head.add(bun);
+    var bun = new T.Mesh(new T.SphereGeometry(0.045, 10, 8), hair);
+    bun.position.set(0, 0.03, 0.112); head.add(bun);
     // headscarf draped over the shoulders
-    var scarf = new T.Mesh(new T.CylinderGeometry(0.15, 0.24, 0.3, 14, 1, true), shawl);
-    scarf.position.y = 0.5; hips.add(scarf);
+    var scarf = new T.Mesh(new T.CylinderGeometry(0.108, 0.168, 0.2, 14, 1, true), shawl);
+    scarf.position.y = 0.49; hips.add(scarf);
+    // long grey hair strands down the back of the head
+    var backHair = new T.Mesh(new T.SphereGeometry(0.118, 14, 12), hair);
+    backHair.scale.set(0.98, 1.1, 0.72);
+    backHair.position.set(0, -0.02, 0.064); head.add(backHair);
+    for (var hs = 0; hs < 5; hs++) {
+      var strand = new T.Mesh(new T.CylinderGeometry(0.012, 0.006, 0.2, 5), hair);
+      strand.position.set(-0.07 + hs * 0.035, -0.16, 0.1);
+      strand.rotation.x = 0.1 + Math.random() * 0.08;
+      head.add(strand);
+    }
 
     function makeArm(side) {
       var shoulder = new T.Group();
-      shoulder.position.set(0.205 * side, 0.46, 0);
+      shoulder.position.set(0.2 * side, 0.44, -0.01);
       hips.add(shoulder);
       var upper = new T.Mesh(new T.CylinderGeometry(0.046, 0.038, 0.3, 8), shawl);
       upper.position.y = -0.15; upper.castShadow = true; shoulder.add(upper);
