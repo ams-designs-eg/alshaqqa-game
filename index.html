@@ -125,6 +125,16 @@ canvas#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block;
 }
 #sprintBtn.down { transform: scale(0.94); background: rgba(255,207,106,0.22); }
 
+#snatchBtn {
+  position: fixed; right: max(18px, env(safe-area-inset-right)); bottom: calc(max(26px, env(safe-area-inset-bottom)) + 156px);
+  z-index: 7; min-width: 112px; height: 52px; padding: 0 18px; border-radius: 999px;
+  background: rgba(255,207,106,0.92); color: #1a1206;
+  border: 1.5px solid rgba(255,230,170,0.9);
+  font-family: var(--font); font-size: 14px; font-weight: 700;
+  box-shadow: 0 8px 22px rgba(255,190,80,0.35);
+}
+#snatchBtn:active { transform: scale(0.97); }
+
 #hideBtn {
   position: fixed; right: max(18px, env(safe-area-inset-right)); bottom: calc(max(26px, env(safe-area-inset-bottom)) + 96px);
   z-index: 7; min-width: 92px; height: 52px; padding: 0 18px; border-radius: 999px;
@@ -268,6 +278,7 @@ button.ghost {
   <span>جري</span>
 </button>
 <button id="hideBtn" class="hidden">استخبي</button>
+<button id="snatchBtn" class="hidden">خد المفتاح</button>
 <button id="soundBtn" aria-label="الصوت">🔊</button>
 
 <!-- ============ start menu ============ -->
@@ -283,7 +294,7 @@ button.ghost {
       </div>
     </div>
 
-    <p class="lead">٥ مفاتيح متفرقة في الشقة، وباب واحد. في حاجة ساكنة معاك، وبتسمع خطواتك.</p>
+    <p class="lead">أربع مفاتيح متفرقين في الشقة، والخامس معلّق في إيد الحاجة اللي بتلف في البيت. لو عايزه، لازم تقرب منها.</p>
 
     <div class="settings">
       <div class="setting">
@@ -302,7 +313,8 @@ button.ghost {
       <li><b>موبايل:</b> جوي ستيك تحت شمال للحركة، واسحب بإصبعك على الشاشة للبص.</li>
       <li><b>كمبيوتر:</b> WASD للحركة، حرّك الماوس للبص، Shift للجري.</li>
       <li>لمّا تلاقي المفتاح، خده وكمّل. الباب بيتفتح لما تخلص الخمسة.</li>
-      <li>لو حسّيت إنه جاي: استخبي تحت السرير أو جوه الدولاب (زرار <b>استخبي</b> أو حرف E).</li>
+      <li>لو حسّيت إنها جاية: استخبي تحت السرير أو جوه الدولاب (زرار <b>استخبي</b> أو حرف E).</li>
+      <li>المفتاح الخامس في إيدها — استخبي واستنى تعدّي، أو اقرب منها وهي مش شايفاك، ودوس <b>خد المفتاح</b> (أو Q).</li>
     </ul>
 
     <p class="credits">مبني بالكود بالكامل · Three.js (MIT) · كل الخامات والأصوات معمولة برمجيًا من صور شقتك</p>
@@ -366,7 +378,44 @@ window.APT = window.APT || {};
 
   function cv(w, h) { var c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
 
-  function texFrom(w, h, draw, repX, repY) {
+  /* height -> tangent-space normal map, so flat colours get real relief */
+  function normalFromCanvas(src, strength) {
+    var w = src.width, h = src.height;
+    var sg = src.getContext('2d');
+    var data = sg.getImageData(0, 0, w, h).data;
+    var out = document.createElement('canvas');
+    out.width = w; out.height = h;
+    var og = out.getContext('2d');
+    var img = og.createImageData(w, h);
+    var lum = new Float32Array(w * h);
+    for (var i = 0; i < w * h; i++) {
+      lum[i] = (data[i * 4] * 0.299 + data[i * 4 + 1] * 0.587 + data[i * 4 + 2] * 0.114) / 255;
+    }
+    var k = strength || 2.2;
+    for (var y = 0; y < h; y++) {
+      for (var x = 0; x < w; x++) {
+        var xl = lum[y * w + ((x - 1 + w) % w)];
+        var xr = lum[y * w + ((x + 1) % w)];
+        var yu = lum[((y - 1 + h) % h) * w + x];
+        var yd = lum[((y + 1) % h) * w + x];
+        var dx = (xl - xr) * k;
+        var dy = (yu - yd) * k;
+        var nz = 1;
+        var len = Math.sqrt(dx * dx + dy * dy + nz * nz);
+        var idx = (y * w + x) * 4;
+        img.data[idx] = Math.round((dx / len * 0.5 + 0.5) * 255);
+        img.data[idx + 1] = Math.round((dy / len * 0.5 + 0.5) * 255);
+        img.data[idx + 2] = Math.round((nz / len * 0.5 + 0.5) * 255);
+        img.data[idx + 3] = 255;
+      }
+    }
+    og.putImageData(img, 0, 0);
+    var nt = new T.CanvasTexture(out);
+    nt.wrapS = nt.wrapT = T.RepeatWrapping;
+    return nt;
+  }
+
+  function texFrom(w, h, draw, repX, repY, normalStrength) {
     var c = cv(w, h);
     draw(c.getContext('2d'), w, h);
     var t = new T.CanvasTexture(c);
@@ -374,8 +423,17 @@ window.APT = window.APT || {};
     t.repeat.set(repX === undefined ? 1 : repX, repY === undefined ? 1 : repY);
     t.anisotropy = 4;
     t.encoding = T.sRGBEncoding;
+    if (normalStrength) {
+      var n = normalFromCanvas(c, normalStrength);
+      n.repeat.copy(t.repeat);
+      n.anisotropy = 4;
+      t.userData = t.userData || {};
+      t.userData.normal = n;
+    }
     return t;
   }
+
+  APT.normalFromCanvas = normalFromCanvas;
 
   function speck(g, w, h, n, alpha, size) {
     for (var i = 0; i < n; i++) {
@@ -652,20 +710,20 @@ window.APT = window.APT || {};
   }
 
   APT.textures = {
-    marble: function (rx, ry) { return texFrom(512, 512, drawMarble, rx, ry); },
-    mosaic: function (rx, ry) { return texFrom(512, 512, drawMosaic, rx, ry); },
-    granite: function (rx, ry) { return texFrom(512, 512, drawGranite, rx, ry); },
-    check: function (rx, ry) { return texFrom(512, 512, drawCheck, rx, ry); },
+    marble: function (rx, ry) { return texFrom(512, 512, drawMarble, rx, ry, 0.9); },
+    mosaic: function (rx, ry) { return texFrom(512, 512, drawMosaic, rx, ry, 2.6); },
+    granite: function (rx, ry) { return texFrom(512, 512, drawGranite, rx, ry, 1.1); },
+    check: function (rx, ry) { return texFrom(512, 512, drawCheck, rx, ry, 2.4); },
     kitchenFloor: function (rx, ry) { return texFrom(512, 512, drawKitchenFloor, rx, ry); },
     wall: function (rx, ry) { return texFrom(512, 512, drawWall, rx, ry); },
-    bathWall: function (rx, ry) { return texFrom(512, 512, drawBathWall, rx, ry); },
-    kitchenWall: function (rx, ry) { return texFrom(512, 512, drawKitchenWall, rx, ry); },
+    bathWall: function (rx, ry) { return texFrom(512, 512, drawBathWall, rx, ry, 2.2); },
+    kitchenWall: function (rx, ry) { return texFrom(512, 512, drawKitchenWall, rx, ry, 2.4); },
     ceiling: function (rx, ry) { return texFrom(512, 512, drawCeiling, rx, ry); },
-    door: function () { return texFrom(512, 512, drawDoor, 1, 1); },
-    woodMid: function () { return texFrom(512, 512, drawWoodMid, 1, 1); },
-    woodFloor: function (rx, ry) { return texFrom(512, 512, drawWoodFloor, rx, ry); },
-    rugNavy: function () { return texFrom(512, 512, drawRugNavy, 1, 1); },
-    rugBlue: function () { return texFrom(512, 512, drawRugBlue, 1, 1); },
+    door: function () { return texFrom(512, 512, drawDoor, 1, 1, 3.4); },
+    woodMid: function () { return texFrom(512, 512, drawWoodMid, 1, 1, 1.6); },
+    woodFloor: function (rx, ry) { return texFrom(512, 512, drawWoodFloor, rx, ry, 1.8); },
+    rugNavy: function () { return texFrom(512, 512, drawRugNavy, 1, 1, 1.2); },
+    rugBlue: function () { return texFrom(512, 512, drawRugBlue, 1, 1, 1.2); },
     floral: function (rx, ry) { return texFrom(256, 256, drawFloral, rx, ry); },
     fabricNavy: function (rx, ry) { return texFrom(256, 256, function (g, w, h) { drawFabric(g, w, h, '#5c6478', '30,36,52'); }, rx, ry); },
     fabricPink: function (rx, ry) { return texFrom(256, 256, function (g, w, h) { drawFabric(g, w, h, '#c88ea0', '120,60,80'); }, rx, ry); },
@@ -728,6 +786,14 @@ window.APT = window.APT || {};
       plant: std({ color: 0x3d6b3a, roughness: 0.9 }),
       keyGold: std({ color: 0xffc94a, emissive: 0x8a5f00, emissiveIntensity: 0.9, roughness: 0.25, metalness: 0.9, envMapIntensity: 1.3 })
     };
+    Object.keys(M).forEach(function (k) {
+      var m = M[k];
+      if (m && m.map && m.map.userData && m.map.userData.normal) {
+        m.normalMap = m.map.userData.normal;
+        m.normalScale = new T.Vector2(1, 1);
+        m.needsUpdate = true;
+      }
+    });
     return M;
   };
 
@@ -741,6 +807,10 @@ window.APT = window.APT || {};
     else { tex = APT.textures.marble(w / 1.4, d / 1.4); }
     var m = new T.MeshStandardMaterial({ map: tex, roughness: rough, metalness: metal });
     if (envMap) { m.envMap = envMap; m.envMapIntensity = 0.55; }
+    if (tex.userData && tex.userData.normal) {
+      m.normalMap = tex.userData.normal;
+      m.normalScale = new T.Vector2(1, 1);
+    }
     return m;
   };
 })(window.APT);
@@ -917,6 +987,20 @@ window.APT = window.APT || {};
       setInterval(function () {
         if (enabled && ctx && Math.random() < 0.55) A.note();
       }, 7000);
+      // slow heartbeat-like bass pulse under everything
+      var pulse = function () {
+        if (!ctx || !enabled) return;
+        var t0 = now();
+        var o = ctx.createOscillator(); o.type = 'sine';
+        o.frequency.setValueAtTime(58, t0);
+        o.frequency.exponentialRampToValueAtTime(41, t0 + 0.35);
+        var g = ctx.createGain(); o.connect(g); g.connect(musicGain);
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(0.075, t0 + 0.06);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.9);
+        o.start(t0); o.stop(t0 + 1.0);
+      };
+      setInterval(function () { if (Math.random() < 0.8) pulse(); }, 2600);
     },
 
     /* ---------- one-shots ---------- */
@@ -1191,13 +1275,47 @@ window.APT = window.APT || {};
     function plane(x1, z1, x2, z2, y, mat, opts) {
       opts = opts || {};
       var w = Math.abs(x2 - x1), d = Math.abs(z2 - z1);
-      var g = new T.PlaneGeometry(w, d);
+      var segX = opts.seg ? Math.max(6, Math.round(w * 2)) : 1;
+      var segZ = opts.seg ? Math.max(6, Math.round(d * 2)) : 1;
+      var g = new T.PlaneGeometry(w, d, segX, segZ);
       var m = new T.Mesh(g, mat);
       m.rotation.x = opts.up ? Math.PI / 2 : -Math.PI / 2;
       m.position.set((x1 + x2) / 2, y, (z1 + z2) / 2);
       m.receiveShadow = true;
       root.add(m);
+      if (opts.bake) bakeFloorAO(m);
       return m;
+    }
+
+    function nearestObstacleDist(x, z) {
+      var best = 1e9;
+      for (var i = 0; i < colliders.length; i++) {
+        var c = colliders[i];
+        var cx = x < c.x1 ? c.x1 : (x > c.x2 ? c.x2 : x);
+        var cz = z < c.z1 ? c.z1 : (z > c.z2 ? c.z2 : z);
+        var dx = x - cx, dz = z - cz;
+        var d = Math.sqrt(dx * dx + dz * dz);
+        if (d < best) best = d;
+      }
+      return best;
+    }
+
+    /* baked ambient occlusion: darkens the floor where it meets walls and furniture */
+    function bakeFloorAO(mesh) {
+      var g = mesh.geometry;
+      var pos = g.attributes.position;
+      var colors = new Float32Array(pos.count * 3);
+      var v = new T.Vector3();
+      mesh.updateMatrixWorld();
+      for (var i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
+        var d = nearestObstacleDist(v.x, v.z);
+        var f = 0.52 + Math.min(1, d / 0.85) * 0.48;
+        colors[i * 3] = f; colors[i * 3 + 1] = f; colors[i * 3 + 2] = f;
+      }
+      g.setAttribute('color', new T.BufferAttribute(colors, 3));
+      mesh.material.vertexColors = true;
+      mesh.material.needsUpdate = true;
     }
 
     /* soft additive glow, stands in for bloom at almost no cost */
@@ -1337,7 +1455,7 @@ window.APT = window.APT || {};
     ROOM_DEFS.forEach(function (r) {
       rooms.push(r);
       var fm = APT.floorMaterial(r.floor, r.x2 - r.x1, r.z2 - r.z1, M.marble.envMap);
-      plane(r.x1, r.z1, r.x2, r.z2, 0.001, fm);
+      plane(r.x1, r.z1, r.x2, r.z2, 0.001, fm, { seg: true, bake: true });
       var cm = new T.MeshStandardMaterial({ color: 0xefeade, roughness: 0.95, emissive: 0x100d09, emissiveIntensity: 1 });
       if (r.id === 'bed') cm.color.setHex(0xd7e2ee);
       plane(r.x1, r.z1, r.x2, r.z2, WALL_H - 0.02, cm, { up: true });
@@ -1761,7 +1879,6 @@ window.APT = window.APT || {};
     var itemSpots = [
       { id: 'bed', x: 1.25, y: 0.28, z: 2.12, room: 'أوضة النوم' },
       { id: 'liv', x: 3.5, y: 0.3, z: 6.55, room: 'الصالة' },
-      { id: 'din', x: 12.55, y: 1.62, z: 5.0, room: 'السفرة' },
       { id: 'kit', x: 12.58, y: 1.0, z: 9.6, room: 'المطبخ' },
       { id: 'bath', x: 5.25, y: 0.98, z: 2.95, room: 'الحمام' }
     ];
@@ -1890,6 +2007,7 @@ window.APT = window.APT || {};
       glows: glows,
       rooms: rooms,
       rugs: rugs,
+      makeKeyMesh: makeKey,
       doorPivot: doorPivot,
       doorCollider: doorCollider,
       doorLight: doorLight,
@@ -2095,9 +2213,22 @@ window.APT = window.APT || {};
 
   var enemyMesh = makeEnemy();
   scene.add(enemyMesh);
+  var enemyKey = null;
+  if (world.makeKeyMesh) {
+    enemyKey = world.makeKeyMesh();
+    enemyKey.scale.setScalar(1.15);
+    enemyKey.position.set(0, -0.34, 0);
+    if (enemyMesh.userData.armR && enemyMesh.userData.armR.elbow) {
+      enemyMesh.userData.armR.elbow.add(enemyKey);
+    } else {
+      enemyKey.position.set(0.24, 0.9, 0);
+      enemyMesh.add(enemyKey);
+    }
+  }
+  var enemyKeyTaken = false;
 
   /* ---------------- state ---------------- */
-  var KEYS_TOTAL = world.items.length;
+  var KEYS_TOTAL = world.items.length + 1;   // four in the rooms, one on the old woman
   var state = 'menu';
   var keysFound = 0;
   var attempts = 0;
@@ -2118,7 +2249,7 @@ window.APT = window.APT || {};
     x: world.enemyStart.x, z: world.enemyStart.z, yaw: 0,
     path: [], pathTimer: 0, repath: 0,
     state: 'patrol', speed: 1.35,
-    lastSeen: null, searchTimer: 0, wander: null,
+    lastSeen: null, searchTimer: 0, wander: null, stun: 0,
     anim: 0, beatTimer: 0, growlTimer: 3
   };
 
@@ -2407,6 +2538,9 @@ window.APT = window.APT || {};
     world.doorGlow.material.opacity = 0;
     buildWalkGrid();
 
+    enemyKeyTaken = false;
+    if (enemyKey) enemyKey.visible = true;
+    enemy.stun = 0;
     world.items.forEach(function (it) {
       it.taken = false;
       it.mesh.visible = true;
@@ -2484,6 +2618,42 @@ window.APT = window.APT || {};
     }
   }
 
+  /* ---------------- the fifth key: take it off the old woman ---------------- */
+  var snatchBtn = $('snatchBtn');
+
+  function keyInReach() {
+    if (enemyKeyTaken || !enemyKey) return false;
+    var dx = player.x - enemy.x, dz = player.z - enemy.z;
+    var d = Math.sqrt(dx * dx + dz * dz);
+    if (player.hidden) return d < 2.1;
+    return d < 1.35 && enemy.state !== 'chase';
+  }
+
+  function takeEnemyKey() {
+    if (!keyInReach() || state !== 'playing') return;
+    enemyKeyTaken = true;
+    if (enemyKey) enemyKey.visible = false;
+    enemy.stun = 2.8;
+    keysFound++;
+    A.pickup();
+    A.growl();
+    if (navigator.vibrate) { try { navigator.vibrate([30, 40, 60]); } catch (e) { } }
+    updateHUD();
+    showHint('خدت المفتاح الخامس — اجري!', 3000);
+    if (keysFound >= KEYS_TOTAL && !doorOpen) openDoor();
+    updateContextButtons();
+  }
+
+  function updateContextButtons() {
+    if (snatchBtn) {
+      if (state === 'playing' && keyInReach()) {
+        snatchBtn.classList.remove('hidden');
+      } else {
+        snatchBtn.classList.add('hidden');
+      }
+    }
+  }
+
   /* ---------------- hiding ---------------- */
   var hideBtn = $('hideBtn');
   var nearSpot = null;
@@ -2542,6 +2712,7 @@ window.APT = window.APT || {};
   /* ---------------- player update ---------------- */
   function updatePlayer(dt) {
     updateHideBtn();
+    updateContextButtons();
     if (player.hidden) {
       player.vx = player.vz = 0;
       player.stamina = Math.min(1, player.stamina + dt * 0.4);
@@ -2616,6 +2787,18 @@ window.APT = window.APT || {};
     }
   }
 
+  function openDoor() {
+    doorOpen = true;
+    var idx = world.colliders.indexOf(world.doorCollider);
+    if (idx >= 0) world.colliders.splice(idx, 1);
+    buildWalkGrid();
+    A.unlock();
+    world.doorLight.intensity = 1.4;
+    world.doorGlow.material.opacity = 0.55;
+    showHint('كل المفاتيح معاك — اطلع من الباب!', 4200);
+    if (navigator.vibrate) { try { navigator.vibrate([40, 60, 40]); } catch (e) { } }
+  }
+
   function collectItem(it) {
     it.taken = true;
     it.mesh.visible = false;
@@ -2625,15 +2808,7 @@ window.APT = window.APT || {};
     if (navigator.vibrate) { try { navigator.vibrate(35); } catch (e) { } }
     updateHUD();
     if (keysFound >= KEYS_TOTAL && !doorOpen) {
-      doorOpen = true;
-      var idx = world.colliders.indexOf(world.doorCollider);
-      if (idx >= 0) world.colliders.splice(idx, 1);
-      buildWalkGrid();
-      A.unlock();
-      world.doorLight.intensity = 1.4;
-      world.doorGlow.material.opacity = 0.55;
-      showHint('كل المفاتيح معاك — اطلع من الباب!', 4200);
-      if (navigator.vibrate) { try { navigator.vibrate([40, 60, 40]); } catch (e) { } }
+      openDoor();
     } else {
       showHint('مفتاح! باقي ' + (KEYS_TOTAL - keysFound) + ' (' + it.room + ')', 2200);
     }
@@ -2655,6 +2830,15 @@ window.APT = window.APT || {};
   }
 
   function updateEnemy(dt) {
+    if (enemy.stun > 0) {
+      enemy.stun -= dt;
+      enemy.path = [];
+      enemy.pathTimer = 0;
+      enemyMesh.position.set(enemy.x, 0, enemy.z);
+      enemyMesh.rotation.y = enemy.yaw + Math.sin(enemy.stun * 22) * 0.08;
+      enemyMesh.userData.hips.rotation.z = Math.sin(enemy.stun * 18) * 0.12;
+      return;
+    }
     var s = sense();
     if (s.seen) {
       enemy.state = 'chase';
@@ -2806,6 +2990,9 @@ window.APT = window.APT || {};
       s.sprite.material.opacity = Math.max(0, 0.16 * (1 - p / 4));
       s.sprite.scale.setScalar(0.3 + p * 0.09);
     });
+    enemyKeyTaken = false;
+    if (enemyKey) enemyKey.visible = true;
+    enemy.stun = 0;
     world.items.forEach(function (it) {
       if (it.taken) return;
       it.mesh.rotation.y += dt * 1.1;
@@ -2859,9 +3046,11 @@ window.APT = window.APT || {};
   }
 
   /* ---------------- UI wiring ---------------- */
+  if (snatchBtn) snatchBtn.addEventListener('click', function (e) { e.preventDefault(); A.uiClick(); takeEnemyKey(); });
   if (hideBtn) hideBtn.addEventListener('click', function (e) { e.preventDefault(); A.uiClick(); toggleHide(); });
   window.addEventListener('keydown', function (e) {
     if (e.key === 'e' || e.key === 'E') toggleHide();
+    if (e.key === 'q' || e.key === 'Q') takeEnemyKey();
   });
   $('startBtn').addEventListener('click', function () { A.uiClick(); startGame(); });
   $('retryBtn').addEventListener('click', function () { A.uiClick(); startGame(); });
@@ -2925,6 +3114,8 @@ window.APT = window.APT || {};
     surface: function () { return surfaceAt(player.x, player.z); },
     setKeys: function (o) { for (var k in o) if (k in keys) keys[k] = !!o[k]; },
     hide: function () { toggleHide(); return !!player.hidden; },
+    takeKey: function () { takeEnemyKey(); return { taken: enemyKeyTaken, keys: keysFound, stun: +enemy.stun.toFixed(2) }; },
+    canTake: function () { return keyInReach(); },
     probe: function (x1, z1, x2, z2) {
       var w = 0;
       for (var i = 0; i < walk.length; i++) w += walk[i];
